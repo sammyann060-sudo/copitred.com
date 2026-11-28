@@ -2,8 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { buildWalletActivityItems } from "@/lib/payment-state";
-import { initiateWithdrawalPayout } from "@/lib/mpesa.functions";
-import { markWithdrawalSuccess, reconcilePendingWalletActivity } from "@/lib/payment-reconcile";
+import { reconcilePendingWalletActivity } from "@/lib/payment-reconcile";
 
 // ============ Client-facing server functions ============
 
@@ -425,7 +424,7 @@ export const getClientTransactions = createServerFn({ method: "GET" })
         amount: Number(row.amount ?? 0),
         status: row.status,
         created_at: row.created_at,
-        source: "M-Pesa",
+        source: "Crypto",
       })),
       ...(withdrawals.data ?? []).map((row: any) => ({
         id: `withdrawal:${row.id}`,
@@ -434,7 +433,7 @@ export const getClientTransactions = createServerFn({ method: "GET" })
         amount: -Number(row.amount ?? 0),
         status: row.status,
         created_at: row.created_at,
-        source: "M-Pesa",
+        source: "Crypto",
       })),
       ...(trades.data ?? []).map((row: any) => ({
         id: `trade:${row.id}`,
@@ -622,7 +621,7 @@ export const applyCopyTrade = createServerFn({ method: "POST" })
     if (signal && Number(data.amount) < Number(signal.min_copy_amount ?? 1)) {
       const minimum = money(Number(signal.min_copy_amount ?? 1));
       throw new Error(
-        `You cannot open this copy trade because this signal has a minimum limit of KES ${minimum.toLocaleString()}. Enter another code or quit trading.`,
+        `You cannot open this copy trade because this signal has a minimum limit of $${minimum.toLocaleString()} USD. Enter another code or quit trading.`,
       );
     }
 
@@ -642,7 +641,7 @@ export const applyCopyTrade = createServerFn({ method: "POST" })
     if (analyst && Number(data.amount) < Number(analyst.min_copy_amount ?? 1)) {
       const minimum = money(Number(analyst.min_copy_amount ?? 1));
       throw new Error(
-        `You cannot open this copy trade because ${analyst.name} has a minimum limit of KES ${minimum.toLocaleString()}. Choose another portfolio or quit trading.`,
+        `You cannot open this copy trade because ${analyst.name} has a minimum limit of $${minimum.toLocaleString()} USD. Choose another portfolio or quit trading.`,
       );
     }
     if (
@@ -651,7 +650,7 @@ export const applyCopyTrade = createServerFn({ method: "POST" })
       Number(data.amount) > Number(analyst.max_copy_amount)
     ) {
       throw new Error(
-        `This partner portfolio has a maximum limit of KES ${money(Number(analyst.max_copy_amount)).toLocaleString()}.`,
+        `This partner portfolio has a maximum limit of $${money(Number(analyst.max_copy_amount)).toLocaleString()} USD.`,
       );
     }
 
@@ -784,7 +783,7 @@ export const getWalletData = createServerFn({ method: "GET" })
       settings: platformSettings.data ?? {
         min_deposit: 10,
         min_withdrawal: 1,
-        deposit_fee_rate: 0.05,
+        deposit_fee_rate: 0,
         withdrawal_fee_rate: WITHDRAWAL_FEE_RATE,
         crypto_deposits_enabled: true,
         kyc_enabled: true,
@@ -842,7 +841,7 @@ export const submitCryptoDeposit = createServerFn({ method: "POST" })
       if (kyc?.status !== "approved") throw new Error("KYC verification must be approved before depositing.");
     }
     if (Number(data.amount) < Number(platformSettings?.min_deposit ?? 10)) {
-      throw new Error(`Minimum deposit is KES ${Number(platformSettings?.min_deposit ?? 10).toLocaleString()}.`);
+      throw new Error(`Minimum deposit is $${Number(platformSettings?.min_deposit ?? 10).toLocaleString()} USD.`);
     }
     const { data: deposit, error } = await (supabaseAdmin as any)
       .from("deposits")
@@ -865,7 +864,7 @@ export const submitCryptoDeposit = createServerFn({ method: "POST" })
     return { ok: true, deposit_id: deposit.id, status: deposit.status };
   });
 
-export const WITHDRAWAL_FEE_RATE = 0.32;
+export const WITHDRAWAL_FEE_RATE = 0.02;
 const STALE_WITHDRAWAL_HOURS = 24;
 
 async function expireStalePendingWithdrawals(supabaseAdmin: any) {
@@ -895,8 +894,8 @@ async function expireStalePendingWithdrawals(supabaseAdmin: any) {
 
 export const requestWithdrawal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { amount: number }) =>
-    z.object({ amount: z.number().positive().max(1_000_000) }).parse(d),
+  .inputValidator((d: { amount: number; address: string; currency: string; network: string }) =>
+    z.object({ amount: z.number().positive().max(1_000_000), address: z.string().trim().min(12).max(180), currency: z.string().trim().min(2).max(20), network: z.string().trim().min(2).max(40) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { userId } = context;
@@ -908,7 +907,7 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
       .eq("id", 1)
       .maybeSingle();
     const minimumWithdrawal = Number(platformSettings?.min_withdrawal ?? 1);
-    if (data.amount < minimumWithdrawal) throw new Error(`Minimum withdrawal is KES ${minimumWithdrawal.toLocaleString()}.`);
+    if (data.amount < minimumWithdrawal) throw new Error(`Minimum withdrawal is $${minimumWithdrawal.toLocaleString()} USD.`);
     if (platformSettings?.maintenance_mode) throw new Error("Withdrawals are temporarily paused for maintenance.");
     if (platformSettings?.kyc_enabled !== false) {
       const { data: kyc } = await supabaseAdmin
@@ -920,12 +919,6 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
         .maybeSingle();
       if (kyc?.status !== "approved") throw new Error("KYC verification must be approved before withdrawing.");
     }
-    const { data: prof } = await supabaseAdmin
-      .from("profiles")
-      .select("phone")
-      .eq("id", userId)
-      .maybeSingle();
-    if (!prof?.phone) throw new Error("Please set your phone number in the My tab first.");
     const { data: wallet } = await supabaseAdmin
       .from("wallets")
       .select("*")
@@ -954,64 +947,17 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
         fee,
         fee_rate: withdrawalFeeRate,
         net_amount: net,
-        mpesa_phone: prof.phone,
+        crypto_address: data.address,
+        crypto_currency: data.currency,
+        crypto_network: data.network,
+        metadata: { payout_method: "crypto", crypto_address: data.address, crypto_currency: data.currency, crypto_network: data.network },
         status: "pending",
       })
       .select()
       .single();
     if (error) throw error;
 
-    try {
-      // Send net amount to provider so the user receives amount - fee
-      const payout = await initiateWithdrawalPayout({
-        phone: prof.phone,
-        amount: Number(net),
-        withdrawalId: wd.id,
-      });
-      const conversationId = payout?.ConversationID ?? null;
-      const originatorConversationId = payout?.OriginatorConversationID ?? null;
-      const responseCode = String(payout?.ResponseCode ?? payout?.responseCode ?? "");
-      const responseDescription = String(
-        payout?.ResponseDescription ?? payout?.responseDescription ?? "",
-      );
-      const payoutAccepted =
-        responseCode === "0" ||
-        responseCode === "000000" ||
-        /success|accepted/i.test(responseDescription);
-
-      await supabaseAdmin
-        .from("withdrawals")
-        .update({
-          status: "processing",
-          admin_note:
-            responseDescription ||
-            (payoutAccepted ? "Payout accepted by M-Pesa." : "Payout request sent to M-Pesa."),
-          conversation_id: conversationId,
-          originator_conversation_id: originatorConversationId,
-          provider_reference: conversationId ?? payout?.OriginatorConversationID ?? null,
-        })
-        .eq("id", wd.id);
-
-      if (payoutAccepted) {
-        await markWithdrawalSuccess(supabaseAdmin, {
-          userId,
-          withdrawalId: wd.id,
-          amount: Number(data.amount),
-          providerReference: conversationId ?? payout?.OriginatorConversationID ?? null,
-          resultDesc: responseDescription || "Payout accepted by M-Pesa.",
-        });
-        return { ok: true, fee, net, status: "success", withdrawal_id: wd.id };
-      }
-
-      return { ok: true, fee, net, status: "processing", withdrawal_id: wd.id };
-    } catch (payoutError) {
-      const message = payoutError instanceof Error ? payoutError.message : String(payoutError);
-      await supabaseAdmin
-        .from("withdrawals")
-        .update({ status: "failed", admin_note: message })
-        .eq("id", wd.id);
-      throw new Error(message);
-    }
+    return { ok: true, fee, net, status: "pending", withdrawal_id: wd.id };
   });
 
 export const purchasePackage = createServerFn({ method: "POST" })
@@ -1332,3 +1278,4 @@ export const claimPackagePayout = createServerFn({ method: "POST" })
     if (error) throw error;
     return { ok: true, amount: pend.amount, days: pend.days };
   });
+

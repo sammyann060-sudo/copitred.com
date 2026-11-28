@@ -14,7 +14,7 @@ export const Route = createFileRoute("/_authenticated/admin/clients")({
   component: AdminClients,
 });
 
-const fmt = (n: any) => `KES ${Number(n ?? 0).toLocaleString()}`;
+const fmt = (n: any) => `$${Number(n ?? 0).toLocaleString()}`;
 
 function AdminClients() {
   const listFn = useServerFn(adminListClients);
@@ -66,7 +66,7 @@ function AdminClients() {
           <div>Joined</div>
           <div></div>
         </div>
-        {isLoading && <div className="p-8 text-center text-sm text-muted-foreground">Loading…</div>}
+        {isLoading && <div className="p-8 text-center text-sm text-muted-foreground">Loadingâ€¦</div>}
         {(data ?? []).map((c: any) => {
           const isOpen = !!open[c.id];
           return (
@@ -75,7 +75,7 @@ function AdminClients() {
                 onClick={() => setOpen((o) => ({ ...o, [c.id]: !o[c.id] }))}
                 className="grid w-full grid-cols-[1fr_1fr_120px_120px_60px] items-center gap-2 px-4 py-3 text-left hover:bg-muted/40"
               >
-                <div className="font-medium">{c.full_name || "—"}</div>
+                <div className="font-medium">{c.full_name || "â€”"}</div>
                 <div className="truncate text-muted-foreground">{c.email}</div>
                 <div>{fmt(c.wallet?.balance)}</div>
                 <div className="text-xs text-muted-foreground">
@@ -92,7 +92,7 @@ function AdminClients() {
               {isOpen && (
                 <div className="bg-muted/20 px-4 py-4">
                   <div className="grid gap-4 md:grid-cols-3">
-                    <Info label="Phone" value={c.phone ?? "—"} />
+                    <Info label="Phone" value={c.phone ?? "â€”"} />
                     <Info label="Referral code" value={c.referral_code} />
                     {access?.role === "super_admin" && <Info label="Access role" value={c.role ?? "client"} />}
                     <Info label="Total deposited" value={fmt(c.wallet?.total_deposited)} />
@@ -148,7 +148,7 @@ function AdminClients() {
                   </div>
                   {access?.role === "super_admin" && <div className="mt-3 flex items-center gap-2 rounded-lg border border-border/60 bg-card p-2">
                     <span className="text-[11px] text-muted-foreground">
-                      Adjust balance (KES, negative to debit):
+                      Adjust balance (USD, negative to debit):
                     </span>
                     <Input
                       type="number"
@@ -221,3 +221,4 @@ function Info({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+

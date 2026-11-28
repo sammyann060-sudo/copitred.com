@@ -175,7 +175,7 @@ function AuthPage() {
                   />
                 </div>
                 <div>
-                  <Label htmlFor="phone">Phone (M-Pesa)</Label>
+                  <Label htmlFor="phone">Phone</Label>
                   <Input
                     id="phone"
                     value={phone}
@@ -259,3 +259,4 @@ function AuthPage() {
     </div>
   );
 }
+

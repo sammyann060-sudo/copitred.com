@@ -11,7 +11,7 @@ export const Route = createFileRoute("/_authenticated/admin/withdrawals")({
   component: Page,
 });
 
-const fmt = (n: any) => `KES ${Number(n).toLocaleString()}`;
+const fmt = (n: any) => `$${Number(n).toLocaleString()} USD`;
 
 function Page() {
   const listFn = useServerFn(adminListWithdrawals);
@@ -33,19 +33,19 @@ function Page() {
   return (
     <AdminShell title="Withdrawals">
       <div className="glass-card overflow-hidden rounded-2xl">
-        <div className="grid grid-cols-[1fr_110px_90px_110px_130px_120px_200px] gap-2 border-b border-border/60 px-4 py-3 text-xs font-semibold uppercase text-muted-foreground">
+        <div className="grid grid-cols-[1fr_110px_90px_110px_200px_120px_200px] gap-2 border-b border-border/60 px-4 py-3 text-xs font-semibold uppercase text-muted-foreground">
           <div>User</div>
           <div>Requested</div>
           <div>Fee</div>
           <div>Payout</div>
-          <div>Phone</div>
+          <div>Crypto address</div>
           <div>Status</div>
           <div>Actions</div>
         </div>
         {(data ?? []).map((d: any) => (
           <div
             key={d.id}
-            className="grid grid-cols-[1fr_110px_90px_110px_130px_120px_200px] items-center gap-2 border-b border-border/40 px-4 py-3 text-sm last:border-0"
+            className="grid grid-cols-[1fr_110px_90px_110px_200px_120px_200px] items-center gap-2 border-b border-border/40 px-4 py-3 text-sm last:border-0"
           >
             <div>
               <div className="font-medium">
@@ -60,7 +60,7 @@ function Page() {
             <div className="font-medium">
               {fmt(d.net_amount ?? Number(d.amount) - Number(d.fee ?? 0))}
             </div>
-            <div className="text-xs">{d.mpesa_phone}</div>
+            <div className="break-all text-xs">{d.crypto_address ?? d.mpesa_phone}<div className="text-muted-foreground">{d.crypto_currency ?? "USDT"} · {d.crypto_network ?? "TRC20"}</div></div>
             <div>
               <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] capitalize">
                 {d.status}

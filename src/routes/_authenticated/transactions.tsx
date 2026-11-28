@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/transactions")({
 });
 
 const fmt = (n: any) =>
-  `KES ${Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+  `$${Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 function TransactionsPage() {
   const fn = useServerFn(getClientTransactions);
@@ -81,3 +81,4 @@ function tone(kind: string, amount: number) {
   if (kind.includes("direct") || kind.includes("referral")) return "bg-primary/15 text-primary";
   return "bg-success/15 text-success";
 }
+

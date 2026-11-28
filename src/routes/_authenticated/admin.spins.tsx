@@ -10,7 +10,7 @@ export const Route = createFileRoute("/_authenticated/admin/spins")({
   component: SpinsAdmin,
 });
 
-const fmt = (n: any) => `KES ${Number(n ?? 0).toLocaleString()}`;
+const fmt = (n: any) => `$${Number(n ?? 0).toLocaleString()}`;
 
 function SpinsAdmin() {
   const fn = useServerFn(adminListSpins);
@@ -27,7 +27,7 @@ function SpinsAdmin() {
           value={
             data?.stats.spent
               ? `${(((data.stats.spent - data.stats.won) / data.stats.spent) * 100).toFixed(1)}%`
-              : "—"
+              : "â€”"
           }
         />
       </div>
@@ -40,7 +40,7 @@ function SpinsAdmin() {
           <div>Prize</div>
           <div>When</div>
         </div>
-        {isLoading && <div className="p-8 text-center text-sm text-muted-foreground">Loading…</div>}
+        {isLoading && <div className="p-8 text-center text-sm text-muted-foreground">Loadingâ€¦</div>}
         {(data?.rows ?? []).map((t: any) => (
           <div
             key={t.id}
@@ -49,11 +49,11 @@ function SpinsAdmin() {
             <div className="truncate">
               {t.profile?.full_name || t.profile?.email || t.user_id.slice(0, 8)}
             </div>
-            <div>{t.value_kes}</div>
+            <div>{fmt(t.value_kes)} USD</div>
             <div className="text-xs text-muted-foreground">{t.source}</div>
-            <div className="text-xs">{t.prize_label ?? "—"}</div>
+            <div className="text-xs">{t.prize_label ?? "â€”"}</div>
             <div className={Number(t.prize_amount) > 0 ? "text-success" : "text-muted-foreground"}>
-              {t.prize_amount ? fmt(t.prize_amount) : "—"}
+              {t.prize_amount ? fmt(t.prize_amount) : "â€”"}
             </div>
             <div className="text-[11px] text-muted-foreground">
               {new Date(t.used_at ?? t.created_at).toLocaleString()}
@@ -76,3 +76,4 @@ function Stat({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+

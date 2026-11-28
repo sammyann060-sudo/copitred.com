@@ -41,7 +41,7 @@ export const createRedPacket = createServerFn({ method: "POST" })
     const { userId } = context;
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const perClaim = Math.floor(data.total_amount / data.max_claims);
-    if (perClaim < 1) throw new Error("Each claim must be worth at least KES 1");
+    if (perClaim < 1) throw new Error("Each claim must be worth at least $1 USD");
     const code = genCode();
     const { data: rp, error } = await supabaseAdmin.rpc("create_red_packet_atomic", {
       _user_id: userId,
@@ -66,3 +66,4 @@ export const claimRedPacket = createServerFn({ method: "POST" })
     if (error) throw error;
     return result;
   });
+

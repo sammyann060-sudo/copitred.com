@@ -84,7 +84,7 @@ function MyPage() {
             <Input value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={15} />
           </div>
           <Button onClick={() => save.mutate()} disabled={save.isPending} className="w-full">
-            {save.isPending ? "Saving…" : "Save changes"}
+            {save.isPending ? "Savingâ€¦" : "Save changes"}
           </Button>
         </div>
       </div>
@@ -166,7 +166,7 @@ function MyPage() {
             href={sup?.settings?.whatsapp_url || "#"}
             target="_blank"
             rel="noreferrer"
-            className={`flex items-center justify-center gap-2 rounded-lg bg-emerald-600 py-2 text-xs font-semibold text-white ${!sup?.settings?.whatsapp_url ? "opacity-50 pointer-events-none" : ""}`}
+            className={`flex items-center justify-center gap-2 rounded-lg bg-zinc-800 py-2 text-xs font-semibold text-white ${!sup?.settings?.whatsapp_url ? "opacity-50 pointer-events-none" : ""}`}
           >
             <MessageCircle className="h-4 w-4" /> Join WhatsApp
           </a>
@@ -174,7 +174,7 @@ function MyPage() {
             href={sup?.settings?.telegram_url || "#"}
             target="_blank"
             rel="noreferrer"
-            className={`flex items-center justify-center gap-2 rounded-lg bg-sky-500 py-2 text-xs font-semibold text-white ${!sup?.settings?.telegram_url ? "opacity-50 pointer-events-none" : ""}`}
+            className={`flex items-center justify-center gap-2 rounded-lg bg-zinc-800 py-2 text-xs font-semibold text-white ${!sup?.settings?.telegram_url ? "opacity-50 pointer-events-none" : ""}`}
           >
             <Send className="h-4 w-4" /> Join Telegram
           </a>
@@ -186,7 +186,7 @@ function MyPage() {
           <span className="flex items-center gap-2">
             <MessageCircle className="h-4 w-4" /> Chat with support
           </span>{" "}
-          →
+          â†’
         </Link>
       </div>
     </ClientShell>
@@ -194,7 +194,7 @@ function MyPage() {
 }
 
 const fmt = (n: any) =>
-  `KES ${Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+  `$${Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 function TeamStat({ icon: Icon, label, value }: { icon: any; label: string; value: string }) {
   return (
@@ -214,3 +214,4 @@ function Mini({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+

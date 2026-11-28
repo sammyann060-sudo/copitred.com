@@ -38,7 +38,7 @@ export async function markDepositSuccess(
       _amount: amt,
       _receipt: receipt ?? dep.mpesa_receipt ?? null,
       _metadata: metadata ?? dep.metadata ?? null,
-      _description: description ?? `M-Pesa deposit${receipt ? ` ${receipt}` : ""}`.trim(),
+      _description: description ?? `Deposit${receipt ? ` ${receipt}` : ""}`.trim(),
     });
     if (error) throw error;
     return result;

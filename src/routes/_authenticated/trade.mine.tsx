@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/trade/mine")({
 });
 
 const fmt = (n: any) =>
-  `KES ${Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+  `$${Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 const fallbackAnalysts = [
   {
@@ -31,7 +31,7 @@ const fallbackAnalysts = [
     role: "Portfolio Manager",
     oneDay: "+4%",
     sevenDay: "+35%",
-    color: "bg-sky-600",
+    color: "bg-zinc-700",
     bio: "Carl focuses on momentum entries, strict position sizing, and short copy-trade cycles across technology leaders.",
   },
   {
@@ -47,7 +47,7 @@ const fallbackAnalysts = [
     role: "Portfolio Manager",
     oneDay: "+2%",
     sevenDay: "+14%",
-    color: "bg-rose-700",
+    color: "bg-zinc-800",
     bio: "Professor Tom researches market liquidity, options, credit risk, and fixed income pricing.",
   },
 ];
@@ -74,7 +74,7 @@ function CopyTradingPage() {
       role: analyst.title ?? analyst.role ?? "Portfolio Manager",
       oneDay: analyst.oneDay ?? `+${Number(analyst.one_day_return_rate ?? 0.02) * 100}%`,
       sevenDay: analyst.sevenDay ?? `+${Number(analyst.seven_day_roi ?? 0.14) * 100}%`,
-      color: ["bg-sky-600", "bg-zinc-700", "bg-rose-700", "bg-emerald-700"][index % 4],
+      color: ["bg-zinc-700", "bg-zinc-600", "bg-zinc-800", "bg-zinc-500"][index % 4],
       avatar_url: analyst.avatar_url,
       bio: analyst.bio,
       min_copy_amount: analyst.min_copy_amount,
@@ -505,3 +505,4 @@ function MiniStat({ label, value, icon: Icon }: { label: string; value: string; 
     </div>
   );
 }
+

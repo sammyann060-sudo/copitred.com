@@ -387,7 +387,7 @@ function CopyTradingAdminPage() {
                   {String(signal.trade_type).replace("locked", "locked ")}
                 </div>
                 <div className="text-xs font-semibold">
-                  KES {Number(signal.min_copy_amount ?? 1).toLocaleString()}
+                  ${Number(signal.min_copy_amount ?? 1).toLocaleString()}
                 </div>
                 <div className="text-xs text-muted-foreground">
                   {new Date(signal.expires_at).toLocaleString()}
@@ -419,7 +419,7 @@ function CopyTradingAdminPage() {
           </div>
           <Metric
             label="Open profit exposure"
-            value={`KES ${Number(data?.summary?.openDailyOutflow ?? 0).toLocaleString()}`}
+            value={`$${Number(data?.summary?.openDailyOutflow ?? 0).toLocaleString()}`}
           />
         </div>
         <div className="hidden grid-cols-[1.2fr_96px_88px_96px_1fr_104px_210px] gap-2 border-b border-border/60 px-4 py-3 text-xs font-semibold uppercase text-muted-foreground lg:grid">
@@ -445,7 +445,7 @@ function CopyTradingAdminPage() {
             <div className="text-xs capitalize text-primary">
               {String(trade.trade_type).replace("locked", "locked ")}
             </div>
-            <div>KES {Number(trade.amount ?? 0).toLocaleString()}</div>
+            <div>${Number(trade.amount ?? 0).toLocaleString()}</div>
             <div className="font-mono text-xs">{trade.code_entered}</div>
             <div className="text-xs text-muted-foreground">
               {new Date(trade.closes_at).toLocaleString()}
@@ -704,3 +704,4 @@ function StatusPill({ status }: { status: string }) {
     <span className={`w-fit rounded-full px-2 py-0.5 text-[10px] uppercase ${cls}`}>{status}</span>
   );
 }
+

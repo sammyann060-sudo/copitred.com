@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_authenticated/admin/deposits")({
   component: DepositsPage,
 });
 
-const fmt = (n: any) => `KES ${Number(n).toLocaleString()}`;
+const fmt = (n: any) => `$${Number(n).toLocaleString()}`;
 
 function DepositsPage() {
   const listFn = useServerFn(adminListDeposits);
@@ -80,11 +80,11 @@ function DepositsPage() {
                 {d.profile?.full_name || d.profile?.email || d.user_id.slice(0, 8)}
               </div>
               <div className="text-[11px] text-muted-foreground">
-                {d.mpesa_phone} · {new Date(d.created_at).toLocaleString()}
+                {d.crypto_currency ?? "Crypto"} · {d.crypto_network ?? ""} · {new Date(d.created_at).toLocaleString()}
               </div>
             </div>
             <div>{fmt(d.amount)}</div>
-            <div className="text-xs">{d.mpesa_receipt ?? "—"}</div>
+            <div className="text-xs">{d.crypto_tx_hash ?? "—"}</div>
             <div>
               <StatusBadge s={d.status} />
               {d.crypto_tx_hash && <div className="mt-1 max-w-[140px] truncate text-[10px] text-muted-foreground" title={d.crypto_tx_hash}>tx: {d.crypto_tx_hash}</div>}
@@ -131,3 +131,5 @@ function StatusBadge({ s }: { s: string }) {
     </span>
   );
 }
+
+

@@ -820,7 +820,7 @@ export const adminAdjustWallet = createServerFn({ method: "POST" })
       user_id: data.user_id,
       kind: isCredit ? "deposit" : "withdrawal",
       amount: data.amount,
-      description: data.note || (isCredit ? "M-Pesa deposit" : "M-Pesa withdrawal"),
+      description: data.note || (isCredit ? "Crypto deposit" : "Crypto withdrawal"),
     });
     return { ok: true, new_balance: Number(wallet.balance) };
   });
@@ -1233,8 +1233,8 @@ export const adminGetSystemSettings = createServerFn({ method: "GET" })
       platform_name: "copitred",
       min_deposit: 10,
       min_withdrawal: 1,
-      deposit_fee_rate: 0.05,
-      withdrawal_fee_rate: 0.32,
+      deposit_fee_rate: 0,
+      withdrawal_fee_rate: 0.02,
       crypto_deposits_enabled: true,
       trade_profit_rate: 0.15,
       kyc_enabled: true,
@@ -1277,3 +1277,4 @@ export const adminUpdateSystemSettings = createServerFn({ method: "POST" })
     if (error) throw error;
     return { ok: true };
   });
+

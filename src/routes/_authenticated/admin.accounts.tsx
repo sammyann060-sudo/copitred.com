@@ -21,7 +21,7 @@ export const Route = createFileRoute("/_authenticated/admin/accounts")({
 });
 
 const fmt = (n: any) =>
-  `KES ${Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+  `$${Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 function Stat({
   icon: Icon,
@@ -62,7 +62,7 @@ function Page() {
   if (isLoading || !data) {
     return (
       <AdminShell title="Accounts">
-        <div className="p-8 text-center text-sm text-muted-foreground">Loading…</div>
+        <div className="p-8 text-center text-sm text-muted-foreground">Loadingâ€¦</div>
       </AdminShell>
     );
   }
@@ -78,7 +78,7 @@ function Page() {
     data.house.balance < 0 ? "bad" : coverage !== null && coverage < 1 ? "warn" : "good";
   const runwayText =
     runway === null ? "No net outflow" : runway > 365 ? "> 1 year" : `${runway.toFixed(1)} days`;
-  const coverageText = coverage === null ? "—" : `${(coverage * 100).toFixed(1)}%`;
+  const coverageText = coverage === null ? "â€”" : `${(coverage * 100).toFixed(1)}%`;
 
   return (
     <AdminShell title="Accounts">
@@ -196,7 +196,7 @@ function Page() {
               icon={ArrowUpFromLine}
               label="Paid out to clients (net)"
               value={fmt(data.totals.paidOutNet)}
-              hint="After 32% fee retained"
+              hint="After 2% fee retained"
             />
             <Stat
               icon={Sparkles}
@@ -295,3 +295,4 @@ function Page() {
     </AdminShell>
   );
 }
+

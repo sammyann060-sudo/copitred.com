@@ -40,7 +40,7 @@ function RedPacketPage() {
   const claim = useMutation({
     mutationFn: async () => claimFn({ data: { code: claimCode.trim().toUpperCase() } }),
     onSuccess: (r) => {
-      toast.success(`Claimed KES ${Number(r.amount).toLocaleString()} to wallet`);
+      toast.success(`Claimed $${Number(r.amount).toLocaleString()} USD to wallet`);
       setClaimCode("");
       qc.invalidateQueries({ queryKey: ["redpackets"] });
       qc.invalidateQueries({ queryKey: ["wallet"] });
@@ -73,7 +73,7 @@ function RedPacketPage() {
         </div>
         <div className="space-y-3">
           <div>
-            <Label>Total amount (KES, from your wallet)</Label>
+            <Label>Total amount (USD, from your wallet)</Label>
             <Input
               type="number"
               min={100}
@@ -93,7 +93,7 @@ function RedPacketPage() {
           </div>
           <div className="rounded-lg bg-muted/40 p-2 text-xs text-muted-foreground">
             Each claimer gets{" "}
-            <span className="font-semibold text-foreground">KES {perClaim.toLocaleString()}</span>{" "}
+            <span className="font-semibold text-foreground">${perClaim.toLocaleString()}</span>{" "}
             credited directly to their wallet.
           </div>
           <Button
@@ -103,7 +103,7 @@ function RedPacketPage() {
           >
             {create.isPending
               ? "Creating..."
-              : `Create and pay KES ${Number(amt).toLocaleString()}`}
+              : `Create and pay $${Number(amt).toLocaleString()}`}
           </Button>
         </div>
       </div>
@@ -130,7 +130,7 @@ function RedPacketPage() {
                     </button>
                   </div>
                   <div className="text-[11px] text-muted-foreground">
-                    KES {Number(p.total_amount).toLocaleString()} - {p.claimed_count}/
+                    ${Number(p.total_amount).toLocaleString()} USD - {p.claimed_count}/
                     {p.max_claims} claimed
                   </div>
                 </div>
@@ -156,7 +156,7 @@ function RedPacketPage() {
             {data!.claims.map((c: any) => (
               <div key={c.id} className="flex justify-between">
                 <span>
-                  {c.red_packets?.code} - KES {Number(c.amount_awarded ?? 0).toLocaleString()}
+                  {c.red_packets?.code} - ${Number(c.amount_awarded ?? 0).toLocaleString()}
                 </span>
                 <span className="text-muted-foreground">
                   {new Date(c.created_at).toLocaleDateString()}
@@ -169,3 +169,5 @@ function RedPacketPage() {
     </div>
   );
 }
+
+

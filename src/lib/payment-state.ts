@@ -41,11 +41,11 @@ export function buildWalletActivityItems(
     pushItem({
       id: dep.id,
       kind: "deposit",
-      title: status === "success" ? "M-Pesa deposit" : status === "failed" ? "M-Pesa deposit failed" : "M-Pesa deposit pending",
+      title: status === "success" ? "Crypto deposit" : status === "failed" ? "Crypto deposit failed" : "Crypto deposit pending",
       amount: Number(dep.amount ?? 0),
       status,
       created_at: dep.created_at,
-      meta: { phone: dep.mpesa_phone, receipt: dep.mpesa_receipt },
+      meta: { receipt: dep.mpesa_receipt, tx_hash: dep.crypto_tx_hash, currency: dep.crypto_currency, network: dep.crypto_network },
     });
   }
 
@@ -63,7 +63,7 @@ export function buildWalletActivityItems(
       amount: -Number(wd.amount ?? 0),
       status,
       created_at: wd.created_at,
-      meta: { phone: wd.mpesa_phone },
+      meta: { address: wd.crypto_address ?? wd.mpesa_phone, currency: wd.crypto_currency, network: wd.crypto_network },
     });
   }
 

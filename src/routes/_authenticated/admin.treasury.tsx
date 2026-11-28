@@ -24,7 +24,7 @@ export const Route = createFileRoute("/_authenticated/admin/treasury")({
 });
 
 const fmt = (n: any) =>
-  `KES ${Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+  `$${Number(n ?? 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 
 function TreasuryPage() {
   const qc = useQueryClient();
@@ -278,3 +278,4 @@ function Mini({ icon: Icon, label, value }: { icon?: any; label: string; value: 
     </div>
   );
 }
+

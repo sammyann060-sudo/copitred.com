@@ -54,9 +54,9 @@ export function ClientShell({
   };
 
   return (
-    <div className="min-h-screen bg-background pb-20">
+    <div className="min-h-screen bg-background pb-24 text-foreground md:pb-8">
       <header className="sticky top-0 z-30 border-b border-border/50 bg-background/85 backdrop-blur">
-        <div className="mx-auto flex max-w-lg items-center justify-between px-4 py-3">
+        <div className="mx-auto flex w-full max-w-[1600px] items-center justify-between px-4 py-3 sm:px-6 lg:px-10">
           <div className="flex min-w-0 items-center gap-3">
             <Link
               to="/settings"
@@ -124,9 +124,21 @@ export function ClientShell({
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-lg px-4 py-4">{children}</main>
-      <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-border/60 bg-background/95 backdrop-blur">
-        <div className="mx-auto grid max-w-lg grid-cols-4">
+      <aside className="fixed bottom-0 left-0 top-[65px] z-20 hidden w-60 border-r border-border/70 bg-background/95 px-4 py-8 backdrop-blur lg:block">
+        <div className="mb-8 px-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-muted-foreground">Workspace</div>
+        <nav className="space-y-1">
+          {tabs.map((t) => {
+            const active = path === t.to || path.startsWith(t.to + "/");
+            return <Link key={t.to} to={t.to} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}><t.icon className="h-4 w-4" />{t.label}</Link>;
+          })}
+          <Link to="/wallet" className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${path.startsWith("/wallet") ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}><span className="grid h-4 w-4 place-items-center text-xs">$</span>Wallet</Link>
+          <Link to="/transactions" className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${path.startsWith("/transactions") ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}><span className="grid h-4 w-4 place-items-center text-xs">↗</span>Activity</Link>
+        </nav>
+        <div className="absolute bottom-6 left-7 text-[10px] uppercase tracking-[0.2em] text-muted-foreground">Private markets · USD</div>
+      </aside>
+      <main className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:ml-60 lg:w-[calc(100%-15rem)] lg:px-10 lg:py-8">{children}</main>
+      <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-border/60 bg-background/95 backdrop-blur lg:hidden">
+        <div className="mx-auto grid w-screen max-w-lg grid-cols-4">
           {tabs.map((t) => {
             const active = path === t.to || path.startsWith(t.to + "/");
             return (

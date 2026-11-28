@@ -19,8 +19,8 @@ const defaults = {
   platform_name: "copitred",
   min_deposit: 10,
   min_withdrawal: 1,
-  deposit_fee_rate: 0.05,
-  withdrawal_fee_rate: 0.32,
+  deposit_fee_rate: 0,
+  withdrawal_fee_rate: 0.02,
   trade_profit_rate: 15,
   kyc_enabled: true,
   crypto_deposits_enabled: true,
@@ -66,9 +66,9 @@ function SystemSettingsPage() {
           <p className="mt-1 text-xs text-muted-foreground">Only super admins can change these values.</p>
           <div className="mt-5 grid gap-4 md:grid-cols-2">
             <Field label="Platform name" value={form.platform_name} onChange={(v) => set("platform_name", v)} />
-            <Field label="Minimum deposit (KES)" type="number" value={form.min_deposit} onChange={(v) => set("min_deposit", v)} />
-            <Field label="Minimum withdrawal (KES)" type="number" value={form.min_withdrawal} onChange={(v) => set("min_withdrawal", v)} />
-            <Field label="Deposit fee / service rate" type="number" step="0.001" value={form.deposit_fee_rate} onChange={(v) => set("deposit_fee_rate", v)} />
+            <Field label="Minimum deposit (USD)" type="number" value={form.min_deposit} onChange={(v) => set("min_deposit", v)} />
+            <Field label="Minimum withdrawal (USD)" type="number" value={form.min_withdrawal} onChange={(v) => set("min_withdrawal", v)} />
+          <Field label="Legacy deposit service rate" type="number" step="0.001" value={form.deposit_fee_rate} onChange={(v) => set("deposit_fee_rate", v)} />
             <Field label="Withdrawal fee rate" type="number" step="0.001" value={form.withdrawal_fee_rate} onChange={(v) => set("withdrawal_fee_rate", v)} />
             <Field label="Profit earned per successful trade (%)" type="number" step="0.1" value={form.trade_profit_rate} onChange={(v) => set("trade_profit_rate", v)} />
           </div>
@@ -82,7 +82,7 @@ function SystemSettingsPage() {
           </Button>
         </div>
         <div className="rounded-xl border border-warning/30 bg-warning/10 p-4 text-xs text-muted-foreground">
-          Rates use decimal form: 0.05 means 5%. Changes apply to new deposit and withdrawal requests.
+          Rates use decimal form: 0.02 means 2%. Crypto deposits are credited at the USD value confirmed by treasury.
         </div>
       </div>
     </AdminShell>
@@ -96,3 +96,4 @@ function Field({ label, value, onChange, type = "text", step }: { label: string;
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
   return <label className="flex items-center gap-3 text-sm"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />{label}</label>;
 }
+

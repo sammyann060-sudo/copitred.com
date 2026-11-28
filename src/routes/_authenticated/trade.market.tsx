@@ -9,18 +9,18 @@ import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/_authenticated/trade/market")({ component: MarketPage });
 
 const fmtUsd = (n: any) =>
-  `${Number(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  `$${Number(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const brandColors: Record<string, string> = {
   AAPL: "bg-black text-white",
-  TSLA: "bg-red-600 text-white",
-  NVDA: "bg-lime-600 text-white",
+  TSLA: "bg-zinc-800 text-white",
+  NVDA: "bg-zinc-700 text-white",
   AMD: "bg-zinc-950 text-white",
-  AMZN: "bg-orange-500 text-white",
-  NFLX: "bg-black text-red-500",
-  MSFT: "bg-sky-600 text-white",
-  META: "bg-blue-600 text-white",
-  GOOGL: "bg-white text-blue-600",
+  AMZN: "bg-zinc-700 text-white",
+  NFLX: "bg-black text-white",
+  MSFT: "bg-zinc-600 text-white",
+  META: "bg-zinc-700 text-white",
+  GOOGL: "bg-white text-black",
   GME: "bg-zinc-800 text-white",
 };
 

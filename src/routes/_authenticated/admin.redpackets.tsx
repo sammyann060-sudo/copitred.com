@@ -10,7 +10,7 @@ export const Route = createFileRoute("/_authenticated/admin/redpackets")({
   component: RedPacketsAdmin,
 });
 
-const fmt = (n: any) => `KES ${Number(n ?? 0).toLocaleString()}`;
+const fmt = (n: any) => `$${Number(n ?? 0).toLocaleString()}`;
 
 function RedPacketsAdmin() {
   const fn = useServerFn(adminListRedPackets);
@@ -35,7 +35,7 @@ function RedPacketsAdmin() {
           <div>Claimed</div>
           <div>Status</div>
         </div>
-        {isLoading && <div className="p-8 text-center text-sm text-muted-foreground">Loading…</div>}
+        {isLoading && <div className="p-8 text-center text-sm text-muted-foreground">Loadingâ€¦</div>}
         {(data ?? []).map((p: any) => (
           <div
             key={p.id}
@@ -51,7 +51,7 @@ function RedPacketsAdmin() {
             </div>
             <div className="font-mono text-xs">{p.code}</div>
             <div>{fmt(p.total_amount)}</div>
-            <div>{p.ticket_value} KES</div>
+            <div>{p.ticket_value} USD</div>
             <div>
               {p.claimed_count} / {p.max_claims}
             </div>
@@ -80,3 +80,4 @@ function Stat({ label, value }: { label: string; value: string }) {
     </div>
   );
 }
+

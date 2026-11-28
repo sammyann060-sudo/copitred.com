@@ -6,11 +6,11 @@ export function buildWalletActivityItems(deposits = [], withdrawals = [], transa
     items.push({
       id: dep.id,
       kind: "deposit",
-      title: status === "success" || status === "paid" || status === "completed" ? "M-Pesa deposit" : "M-Pesa deposit pending",
+      title: status === "success" || status === "paid" || status === "completed" ? "Crypto deposit" : "Crypto deposit pending",
       amount: Number(dep.amount ?? 0),
       status: status === "success" || status === "paid" || status === "completed" ? "success" : status === "failed" || status === "rejected" ? "failed" : "pending",
       created_at: dep.created_at,
-      meta: { phone: dep.mpesa_phone, receipt: dep.mpesa_receipt },
+      meta: { receipt: dep.mpesa_receipt, tx_hash: dep.crypto_tx_hash, currency: dep.crypto_currency, network: dep.crypto_network },
     });
   }
 
@@ -23,7 +23,7 @@ export function buildWalletActivityItems(deposits = [], withdrawals = [], transa
       amount: -Number(wd.amount ?? 0),
       status: status === "success" || status === "paid" || status === "completed" ? "success" : status === "failed" || status === "rejected" ? "failed" : "pending",
       created_at: wd.created_at,
-      meta: { phone: wd.mpesa_phone },
+      meta: { address: wd.crypto_address ?? wd.mpesa_phone, currency: wd.crypto_currency, network: wd.crypto_network },
     });
   }
 

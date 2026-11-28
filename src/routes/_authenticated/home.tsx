@@ -20,7 +20,7 @@ export const Route = createFileRoute("/_authenticated/home")({
 });
 
 const fmt = (n: number | string) =>
-  `KES ${Number(n).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  `$${Number(n).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 function HomePage() {
   const fn = useServerFn(getDashboard);
@@ -51,7 +51,7 @@ function HomePage() {
       <div className="glass-card rounded-2xl p-5">
         <div className="flex items-center justify-between text-xs uppercase text-muted-foreground">
           <span>Wallet balance</span>
-          <span>KES</span>
+          <span>USD</span>
         </div>
         <div className="mt-1 text-4xl font-bold">
           {isLoading ? "..." : fmt(wallet?.balance ?? 0)}

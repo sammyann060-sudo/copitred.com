@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 export const Route = createFileRoute("/_authenticated/team")({ component: TeamPage });
 
-const fmt = (n: any) => `KES ${Number(n ?? 0).toLocaleString()}`;
+const fmt = (n: any) => `$${Number(n ?? 0).toLocaleString()}`;
 
 function TeamPage() {
   const fn = useServerFn(getMyTeam);
@@ -27,7 +27,7 @@ function TeamPage() {
     <ClientShell title="Team">
       <div className="glass-card rounded-2xl p-5 text-center">
         <div className="text-xs uppercase text-muted-foreground">Your referral code</div>
-        <div className="mt-1 text-3xl font-bold tracking-widest text-primary">{data?.referralCode ?? "—"}</div>
+        <div className="mt-1 text-3xl font-bold tracking-widest text-primary">{data?.referralCode ?? "â€”"}</div>
         {link && (
           <div className="mt-4 flex justify-center">
             <div className="rounded-xl bg-white p-3"><QRCodeSVG value={link} size={128} /></div>
@@ -91,3 +91,4 @@ function Card({ label, value, icon: Icon }: any) {
     </div>
   );
 }
+
