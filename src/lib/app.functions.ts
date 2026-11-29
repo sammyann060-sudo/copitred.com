@@ -118,7 +118,25 @@ function readXmlImage(item: string) {
     item.match(/<img[^>]*\bsrc=["']([^"']+)["']/i)?.[1],
   ];
   const image = candidates.find((value) => value?.startsWith("https://"));
-  return image ? decodeXml(image) : "/images/finance-architecture-landscape.jpg";
+  return image ? decodeXml(image) : "";
+}
+
+function readArticleImage(html: string, articleUrl: string) {
+  const tags = html.match(/<meta\b[^>]*>/gi) ?? [];
+  for (const tag of tags) {
+    if (!/\b(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["']/i.test(tag)) continue;
+    const match = tag.match(/\bcontent=["']([^"']+)["']/i);
+    if (!match) continue;
+    try {
+      const image = new URL(decodeXml(match[1]), articleUrl);
+      if (image.protocol === "https:" && image.hostname && !/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(image.hostname)) {
+        return image.href;
+      }
+    } catch {
+      // Ignore malformed image metadata and let the UI use its fallback.
+    }
+  }
+  return "";
 }
 
 function getCopyTradeDurationMs(type: CopyTradeType) {
@@ -587,6 +605,25 @@ export const getMarketData = createServerFn({ method: "GET" }).handler(async () 
       source: "Market pulse",
     }));
   }
+
+  // Most RSS feeds omit image tags. Read the publisher's preview metadata so
+  // each story can use its own image instead of repeating the generic fallback.
+  news = await Promise.all(news.map(async (item) => {
+    if (item.image) return item;
+    try {
+      const article = new URL(item.link);
+      if (article.protocol !== "https:" || !article.hostname || /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(article.hostname)) return item;
+      const response = await fetch(article.href, {
+        headers: { "user-agent": "Mozilla/5.0 copitred/1.0", accept: "text/html" },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) return item;
+      const html = (await response.text()).slice(0, 1_000_000);
+      return { ...item, image: readArticleImage(html, article.href) || undefined };
+    } catch {
+      return item;
+    }
+  }));
 
   return { markets, news };
 });
