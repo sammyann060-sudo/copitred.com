@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { adminListClients, adminPromote, adminAdjustWallet, adminResetClientPassword, adminGetAccess } from "@/lib/admin.functions";
+import { adminListClients, adminPromote, adminAdjustWallet, adminResetClientPassword, adminGetAccess, adminUnlinkCryptoWithdrawalAddress } from "@/lib/admin.functions";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
@@ -20,6 +20,7 @@ function AdminClients() {
   const listFn = useServerFn(adminListClients);
   const promoteFn = useServerFn(adminPromote);
   const resetPasswordFn = useServerFn(adminResetClientPassword);
+  const unlinkAddressFn = useServerFn(adminUnlinkCryptoWithdrawalAddress);
   const accessFn = useServerFn(adminGetAccess);
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["admin-clients"], queryFn: () => listFn() });
@@ -54,6 +55,15 @@ function AdminClients() {
       toast.success(`Password reset to phone number: ${result.password}`);
     },
     onError: (e: any) => toast.error(e.message ?? "Could not reset password"),
+  });
+
+  const unlinkAddress = useMutation({
+    mutationFn: (user_id: string) => unlinkAddressFn({ data: { user_id } }),
+    onSuccess: () => {
+      toast.success("Withdrawal address unlinked. The client can now link a replacement.");
+      qc.invalidateQueries({ queryKey: ["admin-clients"] });
+    },
+    onError: (e: any) => toast.error(e.message ?? "Could not unlink withdrawal address"),
   });
 
   return (
@@ -98,6 +108,26 @@ function AdminClients() {
                     <Info label="Total deposited" value={fmt(c.wallet?.total_deposited)} />
                     <Info label="Total earned" value={fmt(c.wallet?.total_earned)} />
                     <Info label="Total withdrawn" value={fmt(c.wallet?.total_withdrawn)} />
+                    <div className="md:col-span-3">
+                      <div className="text-[10px] uppercase text-muted-foreground">Crypto withdrawal address</div>
+                      {c.crypto_withdrawal_address ? (
+                        <div className="mt-1 flex flex-wrap items-center gap-3">
+                          <span className="break-all font-mono text-xs">{c.crypto_withdrawal_address}</span>
+                          {access?.role && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (confirm(`Unlink the withdrawal address for ${c.full_name || c.email}?`)) unlinkAddress.mutate(c.id);
+                              }}
+                              disabled={unlinkAddress.isPending}
+                              className="rounded-md bg-black px-3 py-1.5 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-70"
+                            >
+                              Unlink address
+                            </button>
+                          )}
+                        </div>
+                      ) : <div className="mt-1 text-xs text-muted-foreground">No address linked</div>}
+                    </div>
                     <div>
                       {access?.role === "super_admin" ? (
                         <>

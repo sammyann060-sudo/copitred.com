@@ -171,6 +171,21 @@ export const adminListClients = createServerFn({ method: "GET" })
     }));
   });
 
+export const adminUnlinkCryptoWithdrawalAddress = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { user_id: string }) =>
+    z.object({ user_id: z.string().uuid() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const admin = await requireAdmin(context.userId);
+    const { error } = await admin
+      .from("profiles")
+      .update({ crypto_withdrawal_address: null })
+      .eq("id", data.user_id);
+    if (error) throw error;
+    return { ok: true };
+  });
+
 export const adminListDeposits = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

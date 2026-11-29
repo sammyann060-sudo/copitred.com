@@ -112,6 +112,15 @@ function readXmlTag(item: string, tag: string) {
   return match ? decodeXml(match[1]) : "";
 }
 
+function readXmlImage(item: string) {
+  const candidates = [
+    item.match(/<(?:media:content|media:thumbnail|enclosure)[^>]*\burl=["']([^"']+)["']/i)?.[1],
+    item.match(/<img[^>]*\bsrc=["']([^"']+)["']/i)?.[1],
+  ];
+  const image = candidates.find((value) => value?.startsWith("https://"));
+  return image ? decodeXml(image) : "/images/finance-architecture-landscape.jpg";
+}
+
 function getCopyTradeDurationMs(type: CopyTradeType) {
   if (type === "daily") return DAILY_COPY_TRADE_MINUTES * 60 * 1000;
   if (type === "locked7") return 7 * 24 * 3600 * 1000;
@@ -511,12 +520,37 @@ export const getMarketData = createServerFn({ method: "GET" }).handler(async () 
     // The UI falls back to zeroed quotes if the free source is unavailable.
   }
 
+  const hourlyChanges = new Map<string, number>();
+  await Promise.allSettled(
+    symbols.filter((item) => item.symbol.endsWith(".US")).map(async (item) => {
+      const yahooSymbol = item.symbol.replace(/\.US$/i, "");
+      const response = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${yahooSymbol}?range=1d&interval=5m`, {
+        headers: { "user-agent": "Mozilla/5.0 copitred/1.0" },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) return;
+      const payload: any = await response.json();
+      const chart = payload?.chart?.result?.[0];
+      const timestamps: number[] = chart?.timestamp ?? [];
+      const closes: Array<number | null> = chart?.indicators?.quote?.[0]?.close ?? [];
+      const validBars = timestamps.map((timestamp, index) => ({ timestamp, close: Number(closes[index]) }))
+        .filter((bar) => Number.isFinite(bar.close) && bar.close > 0);
+      if (validBars.length < 2) return;
+      const latest = validBars[validBars.length - 1];
+      const target = latest.timestamp - 60 * 60;
+      const earlier = [...validBars].reverse().find((bar) => bar.timestamp <= target);
+      if (!earlier || latest.timestamp - earlier.timestamp > 3 * 60 * 60 || earlier.close <= 0) return;
+      hourlyChanges.set(item.label, ((latest.close - earlier.close) / earlier.close) * 100);
+    }),
+  );
+  markets = markets.map((item: any) => ({ ...item, change1h: hourlyChanges.get(item.label) ?? null }));
+
   const feedUrls = [
     "https://feeds.finance.yahoo.com/rss/2.0/headline?s=AAPL,TSLA,NVDA,MSFT,META,GOOGL&region=US&lang=en-US",
     "https://feeds.content.dowjones.io/public/rss/mw_marketpulse",
     "https://www.investing.com/rss/news_25.rss",
   ];
-  let news: Array<{ title: string; link: string; pubDate: string; source?: string }> = [];
+  let news: Array<{ title: string; link: string; pubDate: string; source?: string; image?: string }> = [];
   for (const url of feedUrls) {
     try {
       const res = await fetch(url, {
@@ -535,6 +569,7 @@ export const getMarketData = createServerFn({ method: "GET" }).handler(async () 
           pubDate:
             readXmlTag(item, "pubDate") || readXmlTag(item, "dc:date") || new Date().toISOString(),
           source: new URL(url).hostname.replace(/^www\./, ""),
+          image: readXmlImage(item),
         }))
         .filter((item) => item.title && item.link);
       news = [...news, ...items];
@@ -805,6 +840,34 @@ export const getCryptoDepositSettings = createServerFn({ method: "GET" })
     return data ?? { wallet_address: "", currency: "USDT", network: "TRC20" };
   });
 
+export const linkCryptoWithdrawalAddress = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { address: string }) =>
+    z.object({ address: z.string().trim().min(12).max(180) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: profile, error } = await supabaseAdmin
+      .from("profiles")
+      .select("crypto_withdrawal_address")
+      .eq("id", context.userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (profile?.crypto_withdrawal_address) {
+      throw new Error("A withdrawal address is already linked. Contact support to request an admin unlink before replacing it.");
+    }
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from("profiles")
+      .update({ crypto_withdrawal_address: data.address })
+      .eq("id", context.userId)
+      .is("crypto_withdrawal_address", null)
+      .select("crypto_withdrawal_address")
+      .maybeSingle();
+    if (updateError) throw updateError;
+    if (!updated) throw new Error("A withdrawal address is already linked. Contact support to request an admin unlink.");
+    return { ok: true, address: updated.crypto_withdrawal_address };
+  });
+
 export const submitCryptoDeposit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { amount: number; crypto_amount: number; tx_hash: string }) =>
@@ -894,8 +957,8 @@ async function expireStalePendingWithdrawals(supabaseAdmin: any) {
 
 export const requestWithdrawal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { amount: number; address: string; currency: string; network: string }) =>
-    z.object({ amount: z.number().positive().max(1_000_000), address: z.string().trim().min(12).max(180), currency: z.string().trim().min(2).max(20), network: z.string().trim().min(2).max(40) }).parse(d),
+  .inputValidator((d: { amount: number }) =>
+    z.object({ amount: z.number().positive().max(1_000_000) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const { userId } = context;
@@ -919,6 +982,18 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
         .maybeSingle();
       if (kyc?.status !== "approved") throw new Error("KYC verification must be approved before withdrawing.");
     }
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("crypto_withdrawal_address")
+      .eq("id", userId)
+      .maybeSingle();
+    const address = profile?.crypto_withdrawal_address?.trim();
+    if (!address) throw new Error("Link a crypto withdrawal address before requesting a payout.");
+    const { data: cryptoSettings } = await supabaseAdmin
+      .from("crypto_deposit_settings")
+      .select("currency,network")
+      .eq("id", 1)
+      .maybeSingle();
     const { data: wallet } = await supabaseAdmin
       .from("wallets")
       .select("*")
@@ -947,10 +1022,10 @@ export const requestWithdrawal = createServerFn({ method: "POST" })
         fee,
         fee_rate: withdrawalFeeRate,
         net_amount: net,
-        crypto_address: data.address,
-        crypto_currency: data.currency,
-        crypto_network: data.network,
-        metadata: { payout_method: "crypto", crypto_address: data.address, crypto_currency: data.currency, crypto_network: data.network },
+        crypto_address: address,
+        crypto_currency: cryptoSettings?.currency ?? "USDT",
+        crypto_network: cryptoSettings?.network ?? "TRC20",
+        metadata: { payout_method: "crypto", crypto_address: address, crypto_currency: cryptoSettings?.currency ?? "USDT", crypto_network: cryptoSettings?.network ?? "TRC20" },
         status: "pending",
       })
       .select()

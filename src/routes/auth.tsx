@@ -137,7 +137,13 @@ function AuthPage() {
   };
 
   return (
-    <div className="grid min-h-screen place-items-center gradient-hero px-4">
+    <div
+      className="grid min-h-screen place-items-center bg-cover bg-center bg-fixed px-4"
+      style={{
+        backgroundImage:
+          "linear-gradient(135deg, rgba(0,0,0,.78), rgba(12,12,12,.88)), url('/images/finance-architecture-landscape.jpg')",
+      }}
+    >
       <div className="w-full max-w-md">
         <Link to="/" className="mb-6 flex items-center justify-center gap-2">
           <div className="grid h-9 w-9 place-items-center rounded-xl gradient-gold">
@@ -249,7 +255,11 @@ function AuthPage() {
                 </div>
               </>
             )}
-            <Button type="submit" disabled={loading} className="w-full gradient-gold">
+            <Button
+              type="submit"
+              disabled={loading}
+              className="w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-300 disabled:text-zinc-800 disabled:opacity-100"
+            >
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {mode === "signup" ? "Create account" : "Sign in"}
             </Button>

@@ -291,7 +291,7 @@ function CopyTradingPage() {
                 amountBelowMinimum ||
                 amountAboveMaximum
               }
-              className="h-12 w-full gradient-gold"
+              className="h-12 w-full bg-black text-white hover:bg-zinc-800 disabled:bg-zinc-300 disabled:text-zinc-800 disabled:opacity-100"
             >
               {apply.isPending ? "Applying..." : "Apply to Copy Trading"}
             </Button>
