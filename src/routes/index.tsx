@@ -19,8 +19,8 @@ export const Route = createFileRoute("/")({
 
 const tradeCycles = [
   { label: "Signal trade", value: "30 min", detail: "fast cycle" },
-  { label: "Locked copy", value: "7 days", detail: "daily profit" },
-  { label: "Locked copy", value: "30 days", detail: "daily profit" },
+  { label: "Locked copy", value: "7 days", detail: "fixed term" },
+  { label: "Locked copy", value: "30 days", detail: "fixed term" },
 ];
 
 function Landing() {
@@ -59,11 +59,12 @@ function Landing() {
                 Copy trading signals, KYC, wallet, and team income
               </div>
               <h1 className="mt-6 max-w-3xl text-4xl font-bold leading-tight sm:text-6xl">
-                Trade from signal codes and earn when your team profits.
+                Follow trading signals with a clear view of every position.
               </h1>
               <p className="mt-5 max-w-xl text-base leading-7 text-muted-foreground sm:text-lg">
-                The new copitred flow is built around admin-managed copy trading analysts, manual
-                signal codes, visible transactions, and 3% direct income from referred trade profit.
+                Choose a copy-trade term, review its signal and trading details, then decide how much
+                to allocate. Results depend on market movements: trades can make a profit or a loss,
+                and returns are never guaranteed.
               </p>
               <div className="mt-8 flex flex-wrap gap-3">
                 <Link
@@ -107,8 +108,8 @@ function Landing() {
                 </div>
                 <div className="mt-4 rounded-xl bg-primary/10 p-3">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Expected profit</span>
-                    <span className="font-bold text-success">15%</span>
+                    <span className="text-muted-foreground">Trade outcome</span>
+                    <span className="font-bold">Market dependent</span>
                   </div>
                   <div className="mt-2 h-2 overflow-hidden rounded-full bg-background">
                     <div className="h-full w-2/3 rounded-full bg-primary" />
@@ -129,18 +130,18 @@ function Landing() {
         <section className="mx-auto grid max-w-6xl gap-4 px-4 py-10 sm:px-6 md:grid-cols-3">
           <Feature
             icon={TrendingUp}
-            title="Admin-controlled copy trading"
-            body="Admins manage analyst names, profile photos, bios, return rates, active status, and signal codes from the control panel."
-          />
-          <Feature
-            icon={KeyRound}
-            title="Safer account access"
-            body="Clients can change passwords in Settings, while admins can reset a client password back to the registered phone number."
+            title="How copy trading works"
+            body="Choose an available signal or strategy, select a trade term, and set an amount that fits your plan. The trade follows the selected signal while you track its progress in your account."
           />
           <Feature
             icon={Coins}
-            title="3% direct income"
-            body="Referral income is paid from actual copy-trade profit, so your team page tracks trades, profit, and what you earned."
+            title="Potential gains, with risk"
+            body="A profitable trade can increase your balance after any applicable fees. Market prices can also move against a position, so you may lose some or all of the amount you allocate."
+          />
+          <Feature
+            icon={KeyRound}
+            title="Clear activity and control"
+            body="Review your open and completed trades, wallet activity, and results from your dashboard. Choose carefully and only commit funds you can afford to put at risk."
           />
         </section>
       </main>
