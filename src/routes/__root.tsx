@@ -70,17 +70,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "copitred - Copy Trading Signals" },
+      { title: "copitred.site - Trade and Team Tools" },
       {
         name: "description",
         content:
-          "copitred helps clients follow copy trading signals, track trades, and earn direct income from referred trade profits.",
+          "copitred.site brings together the copitred Trade platform and MegaChat team communication.",
       },
-      { property: "og:title", content: "copitred" },
+      { property: "og:title", content: "copitred.site" },
       {
         property: "og:description",
-        content:
-          "Copy trading signals, wallet transactions, KYC, and direct income from referred trade profits.",
+        content: "Trade with copitred or connect with your team in MegaChat.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

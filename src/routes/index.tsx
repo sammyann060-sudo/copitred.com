@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   ArrowRight,
+  Download,
   CheckCircle2,
   Coins,
   IdCard,
@@ -11,7 +12,10 @@ import {
   Users,
   Wallet,
   Zap,
+  MessageCircle,
+  Smartphone,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 
 export const Route = createFileRoute("/")({
   component: Landing,
@@ -23,7 +27,35 @@ const tradeCycles = [
   { label: "Locked copy", value: "30 days", detail: "fixed term" },
 ];
 
+type InstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+};
+
 function Landing() {
+  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
+  const [installMessage, setInstallMessage] = useState("");
+
+  useEffect(() => {
+    const onPrompt = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as InstallPromptEvent);
+    };
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    return () => window.removeEventListener("beforeinstallprompt", onPrompt);
+  }, []);
+
+  async function installTradeApp() {
+    if (!installPrompt) {
+      setInstallMessage("Open this page in Chrome or Edge and use the install icon in the address bar or browser menu.");
+      return;
+    }
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    setInstallMessage(choice?.outcome === "accepted" ? "copitred Trade is installing on your device." : "Install was cancelled.");
+    setInstallPrompt(null);
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
@@ -31,9 +63,10 @@ function Landing() {
           <div className="grid h-9 w-9 place-items-center overflow-hidden rounded-lg bg-slate-950 ring-1 ring-primary/40">
             <img src="/favicon.png" alt="copitred" className="h-7 w-7 object-contain" />
           </div>
-          <span className="text-lg font-bold tracking-tight">copitred</span>
+          <span className="text-lg font-bold tracking-tight">copitred.site</span>
         </div>
         <div className="flex items-center gap-3">
+          <a href="#downloads" className="hidden text-sm font-medium text-muted-foreground hover:text-foreground sm:block">Downloads</a>
           <Link
             to="/auth"
             className="text-sm font-medium text-muted-foreground hover:text-foreground"
@@ -144,10 +177,50 @@ function Landing() {
             body="Review your open and completed trades, wallet activity, and results from your dashboard. Choose carefully and only commit funds you can afford to put at risk."
           />
         </section>
+
+        <section id="downloads" className="border-y border-border/50 bg-card/35">
+          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+            <div className="max-w-2xl">
+              <div className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Downloads</div>
+              <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Your tools, ready when you are.</h2>
+              <p className="mt-3 text-muted-foreground">Install copitred Trade on this device, or open MegaChat as its own app.</p>
+            </div>
+            <div className="mt-8 grid gap-4 md:grid-cols-2">
+              <article className="rounded-2xl border border-border bg-background p-6 shadow-sm">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="grid h-12 w-12 place-items-center rounded-xl gradient-gold"><TrendingUp className="h-6 w-6" /></div>
+                  <span className="rounded-full bg-success/10 px-3 py-1 text-xs font-semibold text-success">Available now</span>
+                </div>
+                <h3 className="mt-5 text-xl font-bold">copitred Trade</h3>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">Install the trading dashboard as an app on your phone or computer.</p>
+                <button onClick={installTradeApp} className="mt-5 inline-flex items-center gap-2 rounded-xl gradient-gold px-5 py-3 text-sm font-semibold">
+                  <Download className="h-4 w-4" /> Install Trade
+                </button>
+              </article>
+              <article className="rounded-2xl border border-border bg-background p-6 shadow-sm">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="grid h-12 w-12 place-items-center rounded-xl bg-sky-500/10 text-sky-600"><MessageCircle className="h-6 w-6" /></div>
+                  <span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-700">Chat preview</span>
+                </div>
+                <h3 className="mt-5 text-xl font-bold">MegaChat</h3>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">A separate space for team channels and direct messages.</p>
+                <div className="mt-5 flex flex-wrap gap-3">
+                  <a href="https://chat.copitred.site" className="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white">
+                    <Smartphone className="h-4 w-4" /> Open MegaChat <ArrowRight className="h-4 w-4" />
+                  </a>
+                  <Link to="/chat" className="inline-flex items-center gap-2 rounded-xl border border-border px-5 py-3 text-sm font-semibold">
+                    Preview here
+                  </Link>
+                </div>
+              </article>
+            </div>
+            {installMessage && <p role="status" className="mt-4 text-sm text-muted-foreground">{installMessage}</p>}
+          </div>
+        </section>
       </main>
 
       <footer className="mx-auto flex max-w-6xl items-center justify-between border-t border-border/40 px-4 py-6 text-xs text-muted-foreground sm:px-6">
-        <span>Copyright {new Date().getFullYear()} copitred</span>
+        <span>Copyright {new Date().getFullYear()} copitred.site</span>
         <span className="inline-flex items-center gap-1">
           <Zap className="h-3 w-3" /> Copy trading system
         </span>

@@ -1,4 +1,4 @@
-const CACHE_NAME = "trader-unit-app-v1";
+const CACHE_NAME = "copitred-trade-v2";
 const APP_SHELL = ["/", "/home", "/manifest.webmanifest", "/favicon.png"];
 
 self.addEventListener("install", (event) => {
