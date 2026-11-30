@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowLeft, AudioLines, CircleHelp, Download, Hash, ImagePlus, LoaderCircle,
+  ArrowLeft, AudioLines, Bell, CircleHelp, Download, Hash, ImagePlus, LoaderCircle,
   LogOut, Menu, MessageCircle, MoreHorizontal, Plus, Search, Send, Smile, Users, X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -14,6 +14,8 @@ type ChatProfile = { user_id: string; nickname: string; chat_number: string; ava
 type FriendRequest = { id: string; sender_id: string; recipient_id: string; status: string; sender_nickname: string; sender_number: string; recipient_nickname: string; recipient_number: string };
 type GroupJoinRequest = { id: string; room_id: string; user_id: string; room_name: string; nickname: string; chat_number: string };
 type PublicGroup = { room_id: string; room_name: string; member_count: number; requested: boolean };
+type RoomMember = { user_id: string; nickname: string; chat_number: string; avatar_path: string | null; member_role: string; joined_at: string };
+type UnreadCount = { room_id: string; unread_count: number };
 type Room = { id: string; name: string; kind: "group" | "direct"; created_at: string; otherUserId?: string; label?: string; myRole?: string };
 type ChatMessage = { id: string; room_id?: string; user_id?: string; sender_id: string; content: string; media_path: string | null; media_type: string | null; created_at: string; mediaUrl?: string | null };
 type SupportMessage = { id: string; user_id: string; sender: "user" | "admin"; message: string; created_at: string };
@@ -46,6 +48,11 @@ function CopiChat() {
   const [people, setPeople] = useState<Person[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [activeRoom, setActiveRoom] = useState<Room | null>(null);
+  const [roomDetailsOpen, setRoomDetailsOpen] = useState(false);
+  const [roomMembers, setRoomMembers] = useState<RoomMember[]>([]);
+  const [onlineUserIds, setOnlineUserIds] = useState<string[]>([]);
+  const [unreadByRoom, setUnreadByRoom] = useState<Record<string, number>>({});
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [loadingMessages, setLoadingMessages] = useState(false);
@@ -78,6 +85,11 @@ function CopiChat() {
   const messageList = useRef<HTMLDivElement>(null);
   const recorder = useRef<MediaRecorder | null>(null);
   const recordedParts = useRef<Blob[]>([]);
+  const audioContext = useRef<AudioContext | null>(null);
+
+  useEffect(() => {
+    setNotificationsEnabled(window.localStorage.getItem("copichat-notifications") === "on");
+  }, []);
 
   useEffect(() => {
     const { data: authSubscription } = copichatSupabase.auth.onAuthStateChange((_event, session) => {
@@ -103,6 +115,88 @@ function CopiChat() {
       window.removeEventListener("beforeinstallprompt", onInstall);
     };
   }, [navigate]);
+
+  async function refreshUnreadCounts() {
+    const { data, error } = await copichatSupabase.rpc("copichat_get_unread_counts");
+    if (error) return;
+    const counts: Record<string, number> = {};
+    (data ?? []).forEach((row: UnreadCount) => { counts[row.room_id] = Number(row.unread_count); });
+    setUnreadByRoom(counts);
+  }
+
+  async function markRoomRead(roomId: string) {
+    setUnreadByRoom((current) => { const next = { ...current }; delete next[roomId]; return next; });
+    await copichatSupabase.rpc("copichat_mark_room_read", { _room: roomId });
+    await refreshUnreadCounts();
+  }
+
+  function playNotificationSound() {
+    if (!notificationsEnabled) return;
+    try {
+      const context = audioContext.current ?? new AudioContext();
+      audioContext.current = context;
+      if (context.state === "suspended") void context.resume();
+      const oscillator = context.createOscillator();
+      const gain = context.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, context.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.14, context.currentTime + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.18);
+      oscillator.connect(gain);
+      gain.connect(context.destination);
+      oscillator.start();
+      oscillator.stop(context.currentTime + 0.19);
+    } catch { /* Audio can be unavailable or blocked by browser settings. */ }
+  }
+
+  async function enableNotifications() {
+    try {
+      audioContext.current ??= new AudioContext();
+      if (audioContext.current.state === "suspended") await audioContext.current.resume();
+    } catch { /* Audio can be unavailable; browser notifications may still work. */ }
+    if ("Notification" in window && Notification.permission === "default") {
+      await Notification.requestPermission();
+    }
+    setNotificationsEnabled(true);
+    window.localStorage.setItem("copichat-notifications", "on");
+    toast.success("CopiChat message alerts are on.");
+    setMenuOpen(false);
+  }
+
+  function disableNotifications() {
+    setNotificationsEnabled(false);
+    window.localStorage.setItem("copichat-notifications", "off");
+    toast.message("CopiChat message alerts are off.");
+    setMenuOpen(false);
+  }
+
+  useEffect(() => {
+    if (!user) return;
+    void refreshUnreadCounts();
+    const channel = copichatSupabase.channel(`copichat-notifications-${user.id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "copichat_messages" }, (event: any) => {
+        const message = event.new as ChatMessage;
+        if (!message?.room_id || message.sender_id === user.id) return;
+        if (activeRoom?.id === message.room_id && document.visibilityState === "visible") {
+          void markRoomRead(message.room_id);
+          return;
+        }
+        void refreshUnreadCounts();
+        const room = rooms.find((item) => item.id === message.room_id);
+        const roomName = room?.kind === "group" ? `#${room.name}` : room?.label ?? "Private chat";
+        const sender = people.find((person) => person.user_id === message.sender_id)?.display_name ?? "New message";
+        if (notificationsEnabled) {
+          playNotificationSound();
+          if ("Notification" in window && Notification.permission === "granted") {
+            new Notification(`${sender} · ${roomName}`, { body: message.content || "Sent an attachment", icon: "/chat/copichat-icon.svg" });
+          }
+        }
+        toast(`${sender} · ${roomName}`, { description: message.content || "Sent an attachment" });
+      })
+      .subscribe();
+    return () => { void copichatSupabase.removeChannel(channel); };
+  }, [user?.id, activeRoom?.id, rooms, people, notificationsEnabled]);
 
   async function refreshWorkspace() {
     const { data: authData } = await copichatSupabase.auth.getSession();
@@ -186,6 +280,7 @@ function CopiChat() {
 
   useEffect(() => {
     if (!activeRoom || !user) { setMessages([]); return; }
+    void markRoomRead(activeRoom.id);
     void refreshMessages(activeRoom);
     const channel = copichatSupabase.channel(`copichat-room-${activeRoom.id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "copichat_messages", filter: `room_id=eq.${activeRoom.id}` }, () => void refreshMessages(activeRoom))
@@ -196,6 +291,29 @@ function CopiChat() {
   useEffect(() => {
     if (messageList.current) messageList.current.scrollTop = messageList.current.scrollHeight;
   }, [messages]);
+
+  useEffect(() => {
+    setRoomMembers([]);
+    setRoomDetailsOpen(false);
+    if (!activeRoom || !user) { setOnlineUserIds([]); return; }
+    const channel = copichatSupabase.channel(`copichat-presence-${activeRoom.id}`, {
+      config: { presence: { key: user.id } },
+    });
+    const syncOnlineUsers = () => {
+      const ids = Object.values(channel.presenceState()).flatMap((entries: any) => entries.map((entry: any) => entry.user_id as string));
+      setOnlineUserIds([...new Set(ids)]);
+    };
+    channel.on("presence", { event: "sync" }, syncOnlineUsers)
+      .on("presence", { event: "join" }, syncOnlineUsers)
+      .on("presence", { event: "leave" }, syncOnlineUsers)
+      .subscribe(async (status) => {
+        if (status === "SUBSCRIBED") {
+          await channel.track({ user_id: user.id, nickname: profile?.nickname ?? displayName, online_at: new Date().toISOString() });
+          syncOnlineUsers();
+        }
+      });
+    return () => { void copichatSupabase.removeChannel(channel); };
+  }, [activeRoom?.id, user?.id, profile?.nickname]);
 
   const displayName = profile?.nickname || user?.user_metadata?.full_name || user?.email?.split("@")[0] || "there";
   const groupRooms = useMemo(() => rooms.filter((room) => room.kind === "group" && room.name.toLowerCase().includes(search.toLowerCase())), [rooms, search]);
@@ -299,6 +417,14 @@ function CopiChat() {
     const { data, error } = await copichatSupabase.rpc("copichat_get_group_join_requests", { _room: roomId });
     if (error) toast.error(error.message);
     else setGroupJoinRequests((data ?? []) as GroupJoinRequest[]);
+  }
+
+  async function openRoomDetails() {
+    if (!activeRoom) return;
+    const { data, error } = await copichatSupabase.rpc("copichat_get_room_members", { _room: activeRoom.id });
+    if (error) { toast.error(error.message); return; }
+    setRoomMembers((data ?? []) as RoomMember[]);
+    setRoomDetailsOpen(true);
   }
 
   async function reviewGroupJoin(request: GroupJoinRequest, accept: boolean) {
@@ -427,13 +553,13 @@ function CopiChat() {
       <div className="px-4"><label className="flex h-10 items-center gap-2 rounded-lg bg-slate-900 px-3 text-slate-400"><Search className="h-4 w-4" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a chat" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-slate-500" /></label></div>
       <div className="mt-6 flex items-center justify-between px-6 text-[11px] font-semibold uppercase tracking-widest text-slate-500"><span>Groups</span>{isAdmin && <button onClick={() => { setChooser("group"); setSidebarOpen(false); }} aria-label="Create group" className="rounded p-1 hover:bg-slate-800 hover:text-white"><Plus className="h-4 w-4" /></button>}</div>
       <div className="mt-2 space-y-1 px-3">
-        {groupRooms.map((room) => <button key={room.id} onClick={() => { setActiveRoom(room); setSupportOpen(false); setSidebarOpen(false); }} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm ${activeRoom?.id === room.id && !supportOpen ? "bg-slate-800 text-white" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}><Hash className="h-4 w-4 shrink-0" /><span className="truncate">{room.name}</span></button>)}
+        {groupRooms.map((room) => <button key={room.id} onClick={() => { setActiveRoom(room); setSupportOpen(false); setSidebarOpen(false); }} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm ${activeRoom?.id === room.id && !supportOpen ? "bg-slate-800 text-white" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}><Hash className="h-4 w-4 shrink-0" /><span className="truncate">{room.name}</span>{unreadByRoom[room.id] > 0 && <span className="ml-auto min-w-5 rounded-full bg-sky-500 px-1.5 py-0.5 text-center text-[10px] font-bold text-white">{unreadByRoom[room.id] > 99 ? "99+" : unreadByRoom[room.id]}</span>}</button>)}
         {groupRooms.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">No groups yet</p>}
       </div>
       <button onClick={() => void discoverGroups()} className="mx-6 mt-2 text-left text-xs text-sky-300 hover:text-white">Find groups to join</button>
       <div className="mt-6 flex items-center justify-between px-6 text-[11px] font-semibold uppercase tracking-widest text-slate-500"><span>Friends / private chats</span><button onClick={() => { setFriendSearch(""); setChooser("friends"); setSidebarOpen(false); }} aria-label="Find friends" className="rounded p-1 hover:bg-slate-800 hover:text-white"><Plus className="h-4 w-4" /></button></div>
       <div className="mt-2 space-y-1 px-3">
-        {directRooms.map((room) => <button key={room.id} onClick={() => { setActiveRoom(room); setSupportOpen(false); setSidebarOpen(false); }} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm ${activeRoom?.id === room.id && !supportOpen ? "bg-slate-800 text-white" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-800 text-[10px] font-bold text-sky-300">{(room.label ?? "?").slice(0, 2).toUpperCase()}</span><span className="truncate">{room.label}</span></button>)}
+        {directRooms.map((room) => <button key={room.id} onClick={() => { setActiveRoom(room); setSupportOpen(false); setSidebarOpen(false); }} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm ${activeRoom?.id === room.id && !supportOpen ? "bg-slate-800 text-white" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-slate-800 text-[10px] font-bold text-sky-300">{(room.label ?? "?").slice(0, 2).toUpperCase()}</span><span className="truncate">{room.label}</span>{unreadByRoom[room.id] > 0 && <span className="ml-auto min-w-5 rounded-full bg-sky-500 px-1.5 py-0.5 text-center text-[10px] font-bold text-white">{unreadByRoom[room.id] > 99 ? "99+" : unreadByRoom[room.id]}</span>}</button>)}
         {directRooms.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">Add friends by their CopiChat number</p>}
       </div>
       <button onClick={() => { setFriendSearch(""); setChooser("friends"); setSidebarOpen(false); }} className="mx-3 mt-2 flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-400 hover:bg-slate-900 hover:text-white"><Users className="h-4 w-4" /> Find friends {friendRequests.filter((request) => request.recipient_id === user.id && request.status === "pending").length > 0 && <span className="ml-auto rounded-full bg-sky-600 px-2 py-0.5 text-[10px] text-white">{friendRequests.filter((request) => request.recipient_id === user.id && request.status === "pending").length}</span>}</button>
@@ -449,9 +575,9 @@ function CopiChat() {
 
         <section className="flex min-w-0 flex-1 flex-col">
           <header className="z-20 flex min-h-[70px] items-center justify-between gap-3 border-b border-slate-100 bg-white px-3 sm:px-5">
-            <div className="flex min-w-0 items-center gap-2.5"><button onClick={() => setSidebarOpen(true)} aria-label="Open navigation" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><Menu className="h-5 w-5" /></button><div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sky-50 text-sky-600"><MessageCircle className="h-5 w-5" /></div><div className="min-w-0"><div className="truncate font-semibold">{supportOpen ? "Support" : activeRoom?.kind === "group" ? activeRoom.name : activeRoom?.label ?? "CopiChat"}</div><div className="truncate text-xs text-slate-500">{supportOpen ? "Ask the CopiChat support team" : activeRoom?.kind === "group" ? "Group conversation" : activeRoom ? "Private conversation" : "Choose a group or private chat"}</div></div></div>
+            <div className="flex min-w-0 items-center gap-2.5"><button onClick={() => setSidebarOpen(true)} aria-label="Open navigation" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><Menu className="h-5 w-5" /></button><div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-sky-50 text-sky-600"><MessageCircle className="h-5 w-5" /></div><div className="min-w-0">{activeRoom && !supportOpen ? <button onClick={() => void openRoomDetails()} className="block max-w-full text-left"><span className="block truncate font-semibold">{activeRoom.kind === "group" ? activeRoom.name : activeRoom.label ?? "Private chat"}</span><span className="block truncate text-xs text-slate-500">{activeRoom.kind === "group" ? `${roomMembers.length || "View"} members · ${onlineUserIds.length} active` : "View profile and chat details"}</span></button> : <><div className="truncate font-semibold">{supportOpen ? "Support" : "CopiChat"}</div><div className="truncate text-xs text-slate-500">{supportOpen ? "Ask the CopiChat support team" : "Choose a group or private chat"}</div></>}</div></div>
             <div className="relative flex shrink-0 items-center gap-2"><span className="hidden text-xs text-slate-500 sm:inline">Hi, {displayName}</span>{activeRoom?.kind === "group" && ["owner", "admin"].includes(activeRoom.myRole ?? "") && <button onClick={() => { setChooser("group-requests"); void loadJoinRequests(activeRoom.id); }} className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium hover:bg-slate-50">Join requests</button>}<button onClick={() => { setNicknameDraft(profile?.nickname ?? displayName); setProfileOpen(true); }} aria-label="Edit CopiChat profile" className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-sky-100 text-xs font-bold text-sky-700">{avatarUrl(profile?.avatar_path) ? <img src={avatarUrl(profile?.avatar_path)!} alt="" className="h-full w-full object-cover" /> : displayName.slice(0, 2).toUpperCase()}</button><button onClick={() => setMenuOpen((open) => !open)} aria-label="More CopiChat options" className="grid h-9 w-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"><MoreHorizontal className="h-5 w-5" /></button>
-              {menuOpen && <><button aria-label="Close options" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-30 cursor-default" /><div className="absolute right-0 top-11 z-40 w-52 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl"><button onClick={() => void installApp()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-slate-50"><Download className="h-4 w-4 text-slate-500" /> Install CopiChat</button><Link to="/" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm hover:bg-slate-50"><ArrowLeft className="h-4 w-4 text-slate-500" /> copitred Trade</Link><button onClick={() => void signOut()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-rose-600 hover:bg-rose-50"><LogOut className="h-4 w-4" /> Sign out of CopiChat</button></div></>}
+              {menuOpen && <><button aria-label="Close options" onClick={() => setMenuOpen(false)} className="fixed inset-0 z-30 cursor-default" /><div className="absolute right-0 top-11 z-40 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl"><button onClick={() => void installApp()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-slate-50"><Download className="h-4 w-4 text-slate-500" /> Install CopiChat</button><button onClick={() => notificationsEnabled ? disableNotifications() : void enableNotifications()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm hover:bg-slate-50"><Bell className="h-4 w-4 text-slate-500" /> {notificationsEnabled ? "Turn sounds & alerts off" : "Enable sounds & alerts"}</button><Link to="/" onClick={() => setMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-sm hover:bg-slate-50"><ArrowLeft className="h-4 w-4 text-slate-500" /> copitred Trade</Link><button onClick={() => void signOut()} className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-rose-600 hover:bg-rose-50"><LogOut className="h-4 w-4" /> Sign out of CopiChat</button></div></>}
             </div>
           </header>
           {installMessage && <div role="status" className="border-b border-sky-100 bg-sky-50 px-5 py-2 text-xs text-sky-900">{installMessage}<button onClick={() => setInstallMessage("")} className="ml-2 font-semibold underline">Dismiss</button></div>}
@@ -483,6 +609,8 @@ function CopiChat() {
         {chooser === "discover-groups" && <div className="mt-5"><label className="flex h-11 items-center gap-2 rounded-xl border border-slate-200 px-3"><Search className="h-4 w-4 text-slate-400" /><input value={search} onChange={(event) => { setSearch(event.target.value); }} placeholder="Search groups" className="min-w-0 flex-1 text-sm outline-none" /><button type="button" onClick={() => void discoverGroups()} className="text-xs font-semibold text-sky-700">Search</button></label><div className="mt-3 max-h-[50vh] space-y-2 overflow-y-auto">{publicGroups.map((group) => <div key={group.room_id} className="flex items-center gap-3 rounded-xl border border-slate-100 p-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-slate-600"><Hash className="h-5 w-5" /></div><span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{group.room_name}</span><span className="text-xs text-slate-500">{group.member_count} members</span></span><button disabled={group.requested} onClick={() => void requestGroupJoin(group)} className="rounded-lg bg-sky-600 px-3 py-2 text-xs font-semibold text-white disabled:bg-slate-200 disabled:text-slate-500">{group.requested ? "Requested" : "Request to join"}</button></div>)}{publicGroups.length === 0 && <p className="py-6 text-center text-sm text-slate-500">No groups found.</p>}</div></div>}
         {chooser === "group-requests" && <div className="mt-5 max-h-[55vh] space-y-2 overflow-y-auto">{groupJoinRequests.map((request) => <div key={request.id} className="flex items-center gap-3 rounded-xl border border-slate-100 p-3"><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{request.nickname}</span><span className="text-xs text-slate-500">{request.chat_number} · wants to join {request.room_name}</span></span><button onClick={() => void reviewGroupJoin(request, true)} className="rounded-lg bg-sky-600 px-3 py-2 text-xs font-semibold text-white">Accept</button><button onClick={() => void reviewGroupJoin(request, false)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold">Decline</button></div>)}{groupJoinRequests.length === 0 && <p className="py-8 text-center text-sm text-slate-500">No pending join requests.</p>}</div>}
         {chooser === "group" && <form onSubmit={createGroup} className="mt-5"><label className="text-sm font-medium">Group name<input autoFocus value={groupName} onChange={(event) => setGroupName(event.target.value)} required minLength={2} maxLength={60} placeholder="e.g. Support team" className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-sky-500" /></label><div className="mb-2 mt-5 text-sm font-medium">Add friends <span className="font-normal text-slate-400">(optional)</span></div><div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-slate-100 p-2">{people.filter((person) => person.is_friend).map((person) => <label key={person.user_id} className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2 hover:bg-slate-50"><input type="checkbox" checked={selectedMembers.includes(person.user_id)} onChange={(event) => setSelectedMembers((current) => event.target.checked ? [...current, person.user_id] : current.filter((id) => id !== person.user_id))} className="accent-sky-600" /><span className="min-w-0 flex-1 text-sm">{person.display_name}</span><span className="text-xs text-slate-500">{person.chat_number}</span></label>)}</div><button className="mt-5 h-11 w-full rounded-xl bg-sky-600 font-semibold text-white hover:bg-sky-700">Create group</button></form>}</section></div>}
+
+      {roomDetailsOpen && activeRoom && <div className="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4"><section className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl"><header className="flex items-start justify-between border-b border-slate-100 p-5"><div><div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-sky-50 text-sky-600">{activeRoom.kind === "group" ? <Users className="h-5 w-5" /> : <MessageCircle className="h-5 w-5" />}</span><div><h2 className="font-bold">{activeRoom.kind === "group" ? activeRoom.name : activeRoom.label}</h2><p className="text-xs text-slate-500">{activeRoom.kind === "group" ? "Group details" : "Private chat profile"}</p></div></div></div><button onClick={() => setRoomDetailsOpen(false)} aria-label="Close details" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><X className="h-5 w-5" /></button></header><div className="max-h-[65vh] overflow-y-auto p-5">{activeRoom.kind === "group" ? <><div className="mb-4 grid grid-cols-2 gap-3"><div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">Members</div><div className="mt-1 text-xl font-bold">{roomMembers.length}</div></div><div className="rounded-xl bg-slate-50 p-3"><div className="text-xs text-slate-500">Active now</div><div className="mt-1 text-xl font-bold">{onlineUserIds.length}</div></div></div><h3 className="mb-2 text-sm font-semibold">People in this group</h3><div className="space-y-1">{roomMembers.map((member) => { const online = onlineUserIds.includes(member.user_id); return <div key={member.user_id} className="flex items-center gap-3 rounded-xl px-2 py-2.5"><span className="grid h-10 w-10 place-items-center overflow-hidden rounded-full bg-sky-100 text-sm font-bold text-sky-700">{avatarUrl(member.avatar_path) ? <img src={avatarUrl(member.avatar_path)!} alt="" className="h-full w-full object-cover" /> : member.nickname.slice(0, 2).toUpperCase()}</span><span className="min-w-0 flex-1"><span className="flex items-center gap-2"><span className="truncate text-sm font-medium">{member.user_id === user.id ? `${member.nickname} (you)` : member.nickname}</span>{online && <span className="h-2 w-2 rounded-full bg-emerald-500" />}</span><span className="block text-xs text-slate-500">{member.chat_number} · {online ? "Active now" : "Offline"}</span></span>{["owner", "admin"].includes(member.member_role) && <span className="rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-semibold text-sky-700">{member.member_role === "owner" ? "Owner / admin" : "Admin"}</span>}</div>; })}{roomMembers.length === 0 && <p className="py-6 text-center text-sm text-slate-500">Loading member details…</p>}</div></> : roomMembers.filter((member) => member.user_id !== user.id).map((member) => { const online = onlineUserIds.includes(member.user_id); return <div key={member.user_id} className="py-3 text-center"><span className="mx-auto grid h-24 w-24 place-items-center overflow-hidden rounded-full bg-sky-100 text-2xl font-bold text-sky-700">{avatarUrl(member.avatar_path) ? <img src={avatarUrl(member.avatar_path)!} alt="" className="h-full w-full object-cover" /> : member.nickname.slice(0, 2).toUpperCase()}</span><h3 className="mt-4 text-xl font-bold">{member.nickname}</h3><p className="mt-1 font-mono text-sm text-slate-500">{member.chat_number}</p><p className="mt-2 inline-flex items-center gap-2 text-sm text-slate-500"><span className={`h-2 w-2 rounded-full ${online ? "bg-emerald-500" : "bg-slate-300"}`} />{online ? "Active now" : "Offline"}</p><p className="mt-5 text-xs text-slate-400">CopiChat member</p></div>; })}{activeRoom.kind === "direct" && roomMembers.filter((member) => member.user_id !== user.id).length === 0 && <p className="py-8 text-center text-sm text-slate-500">Loading profile…</p>}</div></section></div>}
 
       {profileOpen && <div className="fixed inset-0 z-[60] grid place-items-center bg-black/40 p-4"><section className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl sm:p-6"><div className="flex items-start justify-between"><div><h2 className="text-lg font-bold">Your CopiChat profile</h2><p className="mt-1 text-sm text-slate-500">Share your unique number so friends can find you.</p></div><button onClick={() => setProfileOpen(false)} aria-label="Close profile" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><X className="h-5 w-5" /></button></div><div className="mt-5 flex items-center gap-4"><span className="grid h-16 w-16 place-items-center overflow-hidden rounded-full bg-sky-100 text-lg font-bold text-sky-700">{avatarUrl(profile?.avatar_path) ? <img src={avatarUrl(profile?.avatar_path)!} alt="CopiChat profile" className="h-full w-full object-cover" /> : displayName.slice(0, 2).toUpperCase()}</span><div><div className="font-semibold">{displayName}</div><div className="text-sm text-slate-500">{profile?.chat_number ?? "Creating your number…"}</div><label className="mt-2 inline-block cursor-pointer text-xs font-semibold text-sky-700">Change photo<input key={avatarInputKey} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void uploadAvatar(file); setAvatarInputKey((key) => key + 1); }} /></label></div></div><form onSubmit={saveProfile} className="mt-5 space-y-3"><label className="block text-sm font-medium">Nickname<input value={nicknameDraft} onChange={(event) => setNicknameDraft(event.target.value)} minLength={2} maxLength={30} required className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 px-3 outline-none focus:border-sky-500" /></label><label className="block text-sm font-medium">Unique friend number<input readOnly value={profile?.chat_number ?? ""} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 font-mono outline-none" /></label><button disabled={profileSaving} className="h-11 w-full rounded-xl bg-sky-600 font-semibold text-white disabled:opacity-60">{profileSaving ? "Saving…" : "Save profile"}</button></form></section></div>}
     </main>
