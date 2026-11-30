@@ -6,7 +6,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { copichatSupabase } from "@/integrations/supabase/copichat.client";
+import { copichatSupabase } from "@/integrations/supabase/copichat";
 
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 type Person = { user_id: string; display_name: string };

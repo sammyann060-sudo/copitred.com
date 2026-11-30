@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Eye, EyeOff, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
-import { copichatSupabase } from "@/integrations/supabase/copichat.client";
+import { copichatSupabase } from "@/integrations/supabase/copichat";
 
 export const Route = createFileRoute("/chat/login")({
   head: () => ({ meta: [{ title: "Sign in to CopiChat" }] }),
