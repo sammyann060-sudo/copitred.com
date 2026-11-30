@@ -227,6 +227,33 @@ CREATE TABLE IF NOT EXISTS public.copichat_accounts (
   activated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- SQL Editor runs can stop partway through a migration. Upgrade the earlier
+-- one-column table safely if it was created by a previous attempt. Such rows
+-- were not separate CopiChat identities, so remove them rather than letting a
+-- Trade login pass the CopiChat account check.
+ALTER TABLE public.copichat_accounts
+  ADD COLUMN IF NOT EXISTS trade_user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE;
+ALTER TABLE public.copichat_accounts
+  ADD COLUMN IF NOT EXISTS trade_email TEXT;
+
+DELETE FROM public.copichat_accounts
+WHERE trade_user_id IS NULL OR trade_user_id = user_id;
+
+UPDATE public.copichat_accounts a
+SET trade_email = p.email
+FROM public.profiles p
+WHERE p.id = a.trade_user_id
+  AND a.trade_email IS NULL;
+
+DELETE FROM public.copichat_accounts WHERE trade_email IS NULL;
+
+ALTER TABLE public.copichat_accounts
+  ALTER COLUMN trade_user_id SET NOT NULL,
+  ALTER COLUMN trade_email SET NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS copichat_accounts_trade_user_idx
+  ON public.copichat_accounts(trade_user_id);
+
 ALTER TABLE public.copichat_accounts ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.copichat_accounts TO authenticated;
 GRANT ALL ON public.copichat_accounts TO service_role;
