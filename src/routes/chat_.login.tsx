@@ -7,7 +7,17 @@ import { copichatSupabase, verifyTradeAccount } from "@/integrations/supabase/co
 import { createCopiChatAccount } from "@/lib/copichat.functions";
 
 export const Route = createFileRoute("/chat_/login")({
-  head: () => ({ meta: [{ title: "Sign in to CopiChat" }] }),
+  head: () => ({
+    meta: [
+      { title: "Sign in to CopiChat" },
+      { name: "theme-color", content: "#0ea5e9" },
+    ],
+    links: [
+      { rel: "manifest", href: "/chat/manifest.webmanifest" },
+      { rel: "icon", href: "/chat/copichat-icon.svg", type: "image/svg+xml" },
+      { rel: "apple-touch-icon", href: "/chat/copichat-icon.svg" },
+    ],
+  }),
   component: CopiChatLogin,
 });
 
