@@ -37,6 +37,7 @@ function CopiChat() {
   const [user, setUser] = useState<any>(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [needsActivation, setNeedsActivation] = useState(false);
   const [people, setPeople] = useState<Person[]>([]);
   const [rooms, setRooms] = useState<Room[]>([]);
   const [activeRoom, setActiveRoom] = useState<Room | null>(null);
@@ -94,6 +95,15 @@ function CopiChat() {
     const currentUser = authData.session?.user;
     if (!currentUser) return;
     setUser(currentUser);
+    const { data: hasChatAccount, error: accountError } = await copichatSupabase.rpc("copichat_has_account");
+    if (accountError) throw accountError;
+    if (!hasChatAccount) {
+      setNeedsActivation(true);
+      setRooms([]);
+      setActiveRoom(null);
+      return;
+    }
+    setNeedsActivation(false);
     const [directory, ownMemberships, roles] = await Promise.all([
       copichatSupabase.rpc("copichat_list_users"),
       copichatSupabase.from("copichat_members").select("room_id,member_role").eq("user_id", currentUser.id),
@@ -332,7 +342,7 @@ function CopiChat() {
             <form onSubmit={sendSupport} className="flex items-center gap-2 border-t border-slate-100 p-3 sm:p-4"><input value={supportDraft} onChange={(event) => setSupportDraft(event.target.value)} disabled={isAdmin && !supportUserId} maxLength={2000} placeholder={isAdmin && !supportUserId ? "Choose a request above" : "Write to support…"} className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 px-4 text-sm outline-none focus:border-sky-500" /><button disabled={!supportDraft.trim() || (isAdmin && !supportUserId)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-sky-600 text-white disabled:opacity-40"><Send className="h-4 w-4" /></button></form>
           </section> : <>
             <div ref={messageList} className="flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
-              {!activeRoom && <div className="grid min-h-full place-items-center px-4 text-center"><div><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-sky-50 text-sky-600"><MessageCircle className="h-7 w-7" /></div><h2 className="mt-4 text-lg font-semibold">Welcome to CopiChat, {displayName}</h2><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">Choose a group from the menu, start a private chat, or ask an admin to add you to a group.</p><button onClick={() => { setChooser("direct"); }} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white"><Plus className="h-4 w-4" /> Start a private chat</button>{isAdmin && <button onClick={() => setChooser("group")} className="ml-2 mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold"><Users className="h-4 w-4" /> Create group</button>}</div></div>}
+              {!activeRoom && <div className="grid min-h-full place-items-center px-4 text-center"><div><div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-sky-50 text-sky-600"><MessageCircle className="h-7 w-7" /></div><h2 className="mt-4 text-lg font-semibold">{needsActivation ? "Create your CopiChat account" : `Welcome to CopiChat, ${displayName}`}</h2><p className="mx-auto mt-2 max-w-sm text-sm leading-6 text-slate-500">{needsActivation ? "Connect CopiChat to your copitred Trade account by confirming your Trade email and password." : "Choose a group from the menu, start a private chat, or ask an admin to add you to a group."}</p>{needsActivation ? <button onClick={() => navigate({ to: "/chat/login" })} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white">Create with copitred Trade</button> : <><button onClick={() => { setChooser("direct"); }} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-semibold text-white"><Plus className="h-4 w-4" /> Start a private chat</button>{isAdmin && <button onClick={() => setChooser("group")} className="ml-2 mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold"><Users className="h-4 w-4" /> Create group</button>}</>}</div></div>}
               {activeRoom && loadingMessages && messages.length === 0 && <div className="grid h-full place-items-center text-sm text-slate-500"><LoaderCircle className="mr-2 inline h-4 w-4 animate-spin" /> Loading messages…</div>}
               {activeRoom && !loadingMessages && messages.length === 0 && <div className="grid h-full place-items-center text-sm text-slate-400">This is the beginning of the conversation.</div>}
               {messages.map((message) => {

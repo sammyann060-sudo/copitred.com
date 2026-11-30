@@ -218,3 +218,162 @@ BEGIN
     END IF;
   END IF;
 END $$;
+
+-- Require an existing copitred Trade identity to activate CopiChat.
+CREATE TABLE IF NOT EXISTS public.copichat_accounts (
+  user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  activated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.copichat_accounts ENABLE ROW LEVEL SECURITY;
+GRANT SELECT ON public.copichat_accounts TO authenticated;
+GRANT ALL ON public.copichat_accounts TO service_role;
+
+DROP POLICY IF EXISTS copichat_accounts_self_read ON public.copichat_accounts;
+CREATE POLICY copichat_accounts_self_read ON public.copichat_accounts
+  FOR SELECT TO authenticated USING (user_id = auth.uid());
+
+CREATE OR REPLACE FUNCTION public.copichat_has_account()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.copichat_accounts WHERE user_id = auth.uid()
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.copichat_activate_account()
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  me UUID := auth.uid();
+BEGIN
+  IF me IS NULL OR NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = me)
+    OR NOT (public.has_role(me, 'client') OR public.has_role(me, 'admin')) THEN
+    RAISE EXCEPTION 'A valid copitred Trade account is required to create a CopiChat account';
+  END IF;
+  INSERT INTO public.copichat_accounts (user_id)
+  VALUES (me) ON CONFLICT (user_id) DO NOTHING;
+  RETURN TRUE;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.copichat_has_account() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.copichat_activate_account() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.copichat_has_account() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.copichat_activate_account() TO authenticated;
+
+-- All messaging stays limited to activated CopiChat accounts.
+CREATE OR REPLACE FUNCTION public.copichat_is_member(_room UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.copichat_members m
+    JOIN public.copichat_accounts a ON a.user_id = m.user_id
+    WHERE m.room_id = _room AND m.user_id = auth.uid()
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.copichat_list_users()
+RETURNS TABLE(user_id UUID, display_name TEXT)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT u.id, COALESCE(NULLIF(trim(p.full_name), ''), 'CopiChat member')
+  FROM auth.users u
+  JOIN public.copichat_accounts chat_account ON chat_account.user_id = u.id
+  LEFT JOIN public.profiles p ON p.id = u.id
+  WHERE public.copichat_has_account() AND u.id <> auth.uid()
+  ORDER BY 2;
+$$;
+
+CREATE OR REPLACE FUNCTION public.copichat_open_direct(_other_user UUID)
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  me UUID := auth.uid();
+  room_uuid UUID;
+  pair_key TEXT;
+BEGIN
+  IF me IS NULL OR NOT public.copichat_has_account() OR _other_user IS NULL OR _other_user = me THEN
+    RAISE EXCEPTION 'Choose another active CopiChat user';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.copichat_accounts WHERE user_id = _other_user) THEN
+    RAISE EXCEPTION 'CopiChat user not found';
+  END IF;
+
+  pair_key := least(me, _other_user)::TEXT || ':' || greatest(me, _other_user)::TEXT;
+  INSERT INTO public.copichat_rooms (name, kind, direct_key, created_by)
+  VALUES ('Direct message', 'direct', pair_key, me)
+  ON CONFLICT (direct_key) DO UPDATE SET direct_key = EXCLUDED.direct_key
+  RETURNING id INTO room_uuid;
+
+  INSERT INTO public.copichat_members (room_id, user_id, member_role)
+  VALUES (room_uuid, me, 'member'), (room_uuid, _other_user, 'member')
+  ON CONFLICT (room_id, user_id) DO NOTHING;
+  RETURN room_uuid;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.copichat_create_group(_name TEXT, _member_ids UUID[] DEFAULT '{}')
+RETURNS UUID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  me UUID := auth.uid();
+  room_uuid UUID;
+  group_name TEXT := trim(COALESCE(_name, ''));
+BEGIN
+  IF me IS NULL OR NOT public.copichat_has_account() OR NOT public.has_role(me, 'admin') THEN
+    RAISE EXCEPTION 'An active CopiChat admin account is required to create a group';
+  END IF;
+  IF length(group_name) < 2 OR length(group_name) > 60 THEN
+    RAISE EXCEPTION 'Group name must be between 2 and 60 characters';
+  END IF;
+  IF COALESCE(cardinality(_member_ids), 0) > 200 THEN
+    RAISE EXCEPTION 'A group can have at most 200 members';
+  END IF;
+
+  INSERT INTO public.copichat_rooms (name, kind, created_by)
+  VALUES (group_name, 'group', me)
+  RETURNING id INTO room_uuid;
+
+  INSERT INTO public.copichat_members (room_id, user_id, member_role)
+  VALUES (room_uuid, me, 'owner');
+
+  INSERT INTO public.copichat_members (room_id, user_id, member_role)
+  SELECT room_uuid, u.id, 'member'
+  FROM unnest(COALESCE(_member_ids, '{}'::UUID[])) AS selected(user_id)
+  JOIN public.copichat_accounts account ON account.user_id = selected.user_id
+  JOIN auth.users u ON u.id = selected.user_id
+  WHERE u.id <> me
+  ON CONFLICT (room_id, user_id) DO NOTHING;
+
+  RETURN room_uuid;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.copichat_list_users() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.copichat_open_direct(UUID) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.copichat_create_group(TEXT, UUID[]) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.copichat_list_users() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.copichat_open_direct(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.copichat_create_group(TEXT, UUID[]) TO authenticated;
