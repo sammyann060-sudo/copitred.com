@@ -4,7 +4,7 @@ import { ArrowLeft, Eye, EyeOff, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { copichatSupabase, createCopiChatAccountWithTradePassword } from "@/integrations/supabase/copichat";
 
-export const Route = createFileRoute("/chat/login")({
+export const Route = createFileRoute("/chat_/login")({
   head: () => ({ meta: [{ title: "Sign in to CopiChat" }] }),
   component: CopiChatLogin,
 });
@@ -19,17 +19,22 @@ function CopiChatLogin() {
 
   useEffect(() => {
     let active = true;
-    void copichatSupabase.auth.getSession().then(async ({ data }) => {
-      if (active && data.session) {
-        const { data: hasAccount } = await copichatSupabase.rpc("copichat_has_account");
-        if (hasAccount) navigate({ to: "/chat", replace: true });
-        else {
-          setEmail(data.session.user.email ?? "");
-          setMode("create");
-          await copichatSupabase.auth.signOut();
+    void copichatSupabase.auth.getSession()
+      .then(async ({ data }) => {
+        if (!active || !data.session) return;
+        const { data: hasAccount, error } = await copichatSupabase.rpc("copichat_has_account");
+        if (!active) return;
+        if (!error && hasAccount) {
+          navigate({ to: "/chat", replace: true });
+          return;
         }
-      }
-    });
+        setEmail(data.session.user.email ?? "");
+        setMode("create");
+        await copichatSupabase.auth.signOut();
+      })
+      .catch((error) => {
+        if (active) toast.error(error instanceof Error ? error.message : "Could not check your CopiChat session.");
+      });
     return () => { active = false; };
   }, [navigate]);
 
