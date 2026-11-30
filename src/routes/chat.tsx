@@ -107,12 +107,13 @@ function CopiChat() {
     const [directory, ownMemberships, roles] = await Promise.all([
       copichatSupabase.rpc("copichat_list_users"),
       copichatSupabase.from("copichat_members").select("room_id,member_role").eq("user_id", currentUser.id),
-      copichatSupabase.from("user_roles").select("role").eq("user_id", currentUser.id),
+      copichatSupabase.rpc("copichat_is_admin"),
     ]);
     if (directory.error) throw directory.error;
     if (ownMemberships.error) throw ownMemberships.error;
     setPeople((directory.data ?? []) as Person[]);
-    setIsAdmin((roles.data ?? []).some((role: any) => role.role === "admin" || role.role === "super_admin"));
+    if (roles.error) throw roles.error;
+    setIsAdmin(Boolean(roles.data));
     const roomIds = (ownMemberships.data ?? []).map((membership: any) => membership.room_id);
     if (roomIds.length === 0) {
       setRooms([]);

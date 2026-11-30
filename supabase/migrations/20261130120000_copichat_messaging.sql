@@ -219,9 +219,11 @@ BEGIN
   END IF;
 END $$;
 
--- Require an existing copitred Trade identity to activate CopiChat.
+-- CopiChat gets a distinct auth.users identity and is linked to its verified Trade identity.
 CREATE TABLE IF NOT EXISTS public.copichat_accounts (
   user_id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  trade_user_id UUID NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
+  trade_email TEXT NOT NULL,
   activated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -245,29 +247,25 @@ AS $$
   );
 $$;
 
-CREATE OR REPLACE FUNCTION public.copichat_activate_account()
+CREATE OR REPLACE FUNCTION public.copichat_is_admin()
 RETURNS BOOLEAN
-LANGUAGE plpgsql
+LANGUAGE sql
+STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-DECLARE
-  me UUID := auth.uid();
-BEGIN
-  IF me IS NULL OR NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = me)
-    OR NOT (public.has_role(me, 'client') OR public.has_role(me, 'admin')) THEN
-    RAISE EXCEPTION 'A valid copitred Trade account is required to create a CopiChat account';
-  END IF;
-  INSERT INTO public.copichat_accounts (user_id)
-  VALUES (me) ON CONFLICT (user_id) DO NOTHING;
-  RETURN TRUE;
-END;
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.copichat_accounts a
+    JOIN public.user_roles r ON r.user_id = a.trade_user_id
+    WHERE a.user_id = auth.uid() AND r.role IN ('admin', 'super_admin')
+  );
 $$;
 
 REVOKE ALL ON FUNCTION public.copichat_has_account() FROM PUBLIC, anon;
-REVOKE ALL ON FUNCTION public.copichat_activate_account() FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.copichat_is_admin() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.copichat_has_account() TO authenticated;
-GRANT EXECUTE ON FUNCTION public.copichat_activate_account() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.copichat_is_admin() TO authenticated;
 
 -- All messaging stays limited to activated CopiChat accounts.
 CREATE OR REPLACE FUNCTION public.copichat_is_member(_room UUID)
@@ -342,7 +340,7 @@ DECLARE
   room_uuid UUID;
   group_name TEXT := trim(COALESCE(_name, ''));
 BEGIN
-  IF me IS NULL OR NOT public.copichat_has_account() OR NOT public.has_role(me, 'admin') THEN
+  IF me IS NULL OR NOT public.copichat_has_account() OR NOT public.copichat_is_admin() THEN
     RAISE EXCEPTION 'An active CopiChat admin account is required to create a group';
   END IF;
   IF length(group_name) < 2 OR length(group_name) > 60 THEN
