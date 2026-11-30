@@ -18,6 +18,9 @@ import {
 import { useEffect, useState } from "react";
 
 export const Route = createFileRoute("/")({
+  head: () => ({
+    links: [{ rel: "manifest", href: "/manifest.webmanifest" }],
+  }),
   component: Landing,
 });
 
@@ -183,7 +186,7 @@ function Landing() {
             <div className="max-w-2xl">
               <div className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">Downloads</div>
               <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Your tools, ready when you are.</h2>
-              <p className="mt-3 text-muted-foreground">Install copitred Trade on this device, or open MegaChat as its own app.</p>
+              <p className="mt-3 text-muted-foreground">Install copitred Trade or CopiChat as separate apps on this device.</p>
             </div>
             <div className="mt-8 grid gap-4 md:grid-cols-2">
               <article className="rounded-2xl border border-border bg-background p-6 shadow-sm">
@@ -200,16 +203,13 @@ function Landing() {
               <article className="rounded-2xl border border-border bg-background p-6 shadow-sm">
                 <div className="flex items-start justify-between gap-4">
                   <div className="grid h-12 w-12 place-items-center rounded-xl bg-sky-500/10 text-sky-600"><MessageCircle className="h-6 w-6" /></div>
-                  <span className="rounded-full bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-700">Chat preview</span>
+                  <span className="rounded-full bg-success/10 px-3 py-1 text-xs font-semibold text-success">Installable app</span>
                 </div>
-                <h3 className="mt-5 text-xl font-bold">MegaChat</h3>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">A separate space for team channels and direct messages.</p>
+                <h3 className="mt-5 text-xl font-bold">CopiChat</h3>
+                <p className="mt-2 text-sm leading-6 text-muted-foreground">Open your chat workspace directly, then install CopiChat from its screen.</p>
                 <div className="mt-5 flex flex-wrap gap-3">
-                  <a href="https://chat.copitred.site" className="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white">
-                    <Smartphone className="h-4 w-4" /> Open MegaChat <ArrowRight className="h-4 w-4" />
-                  </a>
-                  <Link to="/chat" className="inline-flex items-center gap-2 rounded-xl border border-border px-5 py-3 text-sm font-semibold">
-                    Preview here
+                  <Link to="/chat" className="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white">
+                    <Smartphone className="h-4 w-4" /> Open / Install CopiChat <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
               </article>

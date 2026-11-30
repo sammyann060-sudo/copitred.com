@@ -74,12 +74,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "copitred.site brings together the copitred Trade platform and MegaChat team communication.",
+          "copitred.site brings together the copitred Trade platform and CopiChat team communication.",
       },
       { property: "og:title", content: "copitred.site" },
       {
         property: "og:description",
-        content: "Trade with copitred or connect with your team in MegaChat.",
+        content: "Trade with copitred or connect with your team in CopiChat.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -87,7 +87,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
-      { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/favicon.png" },
     ],
   }),
