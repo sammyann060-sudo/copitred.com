@@ -209,7 +209,7 @@ function Landing() {
                 <p className="mt-2 text-sm leading-6 text-muted-foreground">Open your chat workspace directly, then install CopiChat from its screen.</p>
                 <div className="mt-5 flex flex-wrap gap-3">
                   <Link to="/chat" className="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-5 py-3 text-sm font-semibold text-white">
-                    <Smartphone className="h-4 w-4" /> Open / Install CopiChat <ArrowRight className="h-4 w-4" />
+                    <Smartphone className="h-4 w-4" /> Open CopiChat <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
               </article>

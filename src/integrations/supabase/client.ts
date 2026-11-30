@@ -79,6 +79,8 @@ function createSupabaseClient() {
       storage: typeof window !== 'undefined' ? localStorage : undefined,
       persistSession: true,
       autoRefreshToken: true,
+      // CopiChat consumes its own confirmation callback and stores its own session.
+      detectSessionInUrl: typeof window === 'undefined' || !window.location.pathname.startsWith('/chat'),
     }
   });
 }
