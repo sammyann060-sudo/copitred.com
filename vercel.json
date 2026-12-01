@@ -6,10 +6,6 @@
     {
       "path": "/api/public/cron/payouts",
       "schedule": "5 22 * * *"
-    },
-    {
-      "path": "/api/public/cron/copichat-agent",
-      "schedule": "5 * * * *"
     }
   ]
 }
