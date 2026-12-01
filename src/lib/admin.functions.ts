@@ -154,7 +154,7 @@ export const adminEnsureCopiChatAgent = createServerFn({ method: "POST" })
       if (!authUser) {
         const { data, error } = await admin.auth.admin.createUser({
           email,
-          password: `${crypto.randomUUID()}${crypto.randomUUID()}!`,
+          password: `${crypto.randomUUID().replaceAll("-", "")}${crypto.randomUUID().replaceAll("-", "")}!`,
           email_confirm: true,
           user_metadata: {
             full_name: "CopiChat Assistant",
