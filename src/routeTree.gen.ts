@@ -41,6 +41,7 @@ import { Route as AuthenticatedTradeMarketRouteImport } from './routes/_authenti
 import { Route as AuthenticatedTradeMineRouteImport } from './routes/_authenticated/trade.mine'
 import { Route as AuthenticatedTradeRedpacketRouteImport } from './routes/_authenticated/trade.redpacket'
 import { Route as AuthenticatedTradeSpinRouteImport } from './routes/_authenticated/trade.spin'
+import { Route as ApiPublicCronCopichatAgentRouteImport } from './routes/api/public/cron/copichat-agent'
 import { Route as ApiPublicCronPayoutsRouteImport } from './routes/api/public/cron.payouts'
 import { Route as ApiPublicMpesaCallbackRouteImport } from './routes/api/public/mpesa.callback'
 import { Route as ApiPublicMpesaPayoutCallbackRouteImport } from './routes/api/public/mpesa/payout.callback'
@@ -216,6 +217,12 @@ const AuthenticatedTradeSpinRoute = AuthenticatedTradeSpinRouteImport.update({
   path: '/spin',
   getParentRoute: () => AuthenticatedTradeRoute,
 } as any)
+const ApiPublicCronCopichatAgentRoute =
+  ApiPublicCronCopichatAgentRouteImport.update({
+    id: '/api/public/cron/copichat-agent',
+    path: '/api/public/cron/copichat-agent',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicCronPayoutsRoute = ApiPublicCronPayoutsRouteImport.update({
   id: '/api/public/cron/payouts',
   path: '/api/public/cron/payouts',
@@ -265,6 +272,7 @@ export interface FileRoutesByFullPath {
   '/trade/spin': typeof AuthenticatedTradeSpinRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/trade/': typeof AuthenticatedTradeIndexRoute
+  '/api/public/cron/copichat-agent': typeof ApiPublicCronCopichatAgentRoute
   '/api/public/cron/payouts': typeof ApiPublicCronPayoutsRoute
   '/api/public/mpesa/callback': typeof ApiPublicMpesaCallbackRoute
   '/api/public/mpesa/payout/callback': typeof ApiPublicMpesaPayoutCallbackRoute
@@ -300,6 +308,7 @@ export interface FileRoutesByTo {
   '/trade/spin': typeof AuthenticatedTradeSpinRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/trade': typeof AuthenticatedTradeIndexRoute
+  '/api/public/cron/copichat-agent': typeof ApiPublicCronCopichatAgentRoute
   '/api/public/cron/payouts': typeof ApiPublicCronPayoutsRoute
   '/api/public/mpesa/callback': typeof ApiPublicMpesaCallbackRoute
   '/api/public/mpesa/payout/callback': typeof ApiPublicMpesaPayoutCallbackRoute
@@ -338,6 +347,7 @@ export interface FileRoutesById {
   '/_authenticated/trade/spin': typeof AuthenticatedTradeSpinRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/trade/': typeof AuthenticatedTradeIndexRoute
+  '/api/public/cron/copichat-agent': typeof ApiPublicCronCopichatAgentRoute
   '/api/public/cron/payouts': typeof ApiPublicCronPayoutsRoute
   '/api/public/mpesa/callback': typeof ApiPublicMpesaCallbackRoute
   '/api/public/mpesa/payout/callback': typeof ApiPublicMpesaPayoutCallbackRoute
@@ -376,6 +386,7 @@ export interface FileRouteTypes {
     | '/trade/spin'
     | '/admin/'
     | '/trade/'
+    | '/api/public/cron/copichat-agent'
     | '/api/public/cron/payouts'
     | '/api/public/mpesa/callback'
     | '/api/public/mpesa/payout/callback'
@@ -411,6 +422,7 @@ export interface FileRouteTypes {
     | '/trade/spin'
     | '/admin'
     | '/trade'
+    | '/api/public/cron/copichat-agent'
     | '/api/public/cron/payouts'
     | '/api/public/mpesa/callback'
     | '/api/public/mpesa/payout/callback'
@@ -448,6 +460,7 @@ export interface FileRouteTypes {
     | '/_authenticated/trade/spin'
     | '/_authenticated/admin/'
     | '/_authenticated/trade/'
+    | '/api/public/cron/copichat-agent'
     | '/api/public/cron/payouts'
     | '/api/public/mpesa/callback'
     | '/api/public/mpesa/payout/callback'
@@ -460,6 +473,7 @@ export interface RootRouteChildren {
   ChatRoute: typeof ChatRoute
   ChatAdminRoute: typeof ChatAdminRoute
   ChatLoginRoute: typeof ChatLoginRoute
+  ApiPublicCronCopichatAgentRoute: typeof ApiPublicCronCopichatAgentRoute
   ApiPublicCronPayoutsRoute: typeof ApiPublicCronPayoutsRoute
   ApiPublicMpesaCallbackRoute: typeof ApiPublicMpesaCallbackRoute
   ApiPublicMpesaPayoutCallbackRoute: typeof ApiPublicMpesaPayoutCallbackRoute
@@ -691,6 +705,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTradeSpinRouteImport
       parentRoute: typeof AuthenticatedTradeRoute
     }
+    '/api/public/cron/copichat-agent': {
+      id: '/api/public/cron/copichat-agent'
+      path: '/api/public/cron/copichat-agent'
+      fullPath: '/api/public/cron/copichat-agent'
+      preLoaderRoute: typeof ApiPublicCronCopichatAgentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/cron/payouts': {
       id: '/api/public/cron/payouts'
       path: '/api/public/cron/payouts'
@@ -802,6 +823,7 @@ const rootRouteChildren: RootRouteChildren = {
   ChatRoute: ChatRoute,
   ChatAdminRoute: ChatAdminRoute,
   ChatLoginRoute: ChatLoginRoute,
+  ApiPublicCronCopichatAgentRoute: ApiPublicCronCopichatAgentRoute,
   ApiPublicCronPayoutsRoute: ApiPublicCronPayoutsRoute,
   ApiPublicMpesaCallbackRoute: ApiPublicMpesaCallbackRoute,
   ApiPublicMpesaPayoutCallbackRoute: ApiPublicMpesaPayoutCallbackRoute,

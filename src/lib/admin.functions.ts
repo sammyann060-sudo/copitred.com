@@ -127,6 +127,85 @@ export const adminGetAccess = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => ({ role: await getAdminRole(context.userId) }));
 
+export const adminEnsureCopiChatAgent = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const admin = await requireAdmin(context.userId);
+    const { data: existingAgent, error: lookupError } = await admin
+      .from("copichat_bots")
+      .select("agent_key,user_id,email,display_name,enabled,created_at")
+      .eq("agent_key", "primary")
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+
+    let agent = existingAgent;
+    if (!agent) {
+      const email = "copichat-agent@copitred.site";
+      let authUser: any = null;
+      for (let page = 1; page <= 20; page += 1) {
+        const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+        if (error) throw error;
+        authUser = data.users.find((candidate: any) => candidate.email?.toLowerCase() === email);
+        if (authUser || data.users.length < 1000) break;
+      }
+      if (authUser && authUser.user_metadata?.copichat_bot !== true) {
+        throw new Error(`${email} is already used by another account. Rename or remove it before creating the agent.`);
+      }
+      if (!authUser) {
+        const { data, error } = await admin.auth.admin.createUser({
+          email,
+          password: `${crypto.randomUUID()}${crypto.randomUUID()}!`,
+          email_confirm: true,
+          user_metadata: {
+            full_name: "CopiChat Assistant",
+            copichat_account: true,
+            copichat_bot: true,
+          },
+        });
+        if (error || !data.user) throw error ?? new Error("Could not create the CopiChat agent login.");
+        authUser = data.user;
+      }
+
+      const { data: created, error: createError } = await admin
+        .from("copichat_bots")
+        .insert({
+          agent_key: "primary",
+          user_id: authUser.id,
+          email,
+          display_name: "CopiChat Assistant",
+          created_by: context.userId,
+          enabled: true,
+        })
+        .select("agent_key,user_id,email,display_name,enabled,created_at")
+        .single();
+      if (createError) {
+        if (createError.code === "23505") {
+          const { data: winner, error: winnerError } = await admin
+            .from("copichat_bots")
+            .select("agent_key,user_id,email,display_name,enabled,created_at")
+            .eq("agent_key", "primary")
+            .single();
+          if (winnerError) throw winnerError;
+          agent = winner;
+        } else {
+          throw createError;
+        }
+      } else {
+        agent = created;
+      }
+    }
+
+    const { data: profile, error: profileError } = await admin
+      .from("copichat_profiles")
+      .update({ nickname: agent.display_name, avatar_path: "/chat/copichat-agent.svg" })
+      .eq("user_id", agent.user_id)
+      .select("user_id,nickname,chat_number,avatar_path,updated_at")
+      .maybeSingle();
+    if (profileError) throw profileError;
+    if (!profile) throw new Error("The CopiChat agent profile was not created. Apply the CopiChat agent migration and retry.");
+    return { ...agent, profile };
+  });
+
 export const adminListClients = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {

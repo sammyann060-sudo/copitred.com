@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { adminListClients, adminPromote, adminAdjustWallet, adminResetClientPassword, adminGetAccess, adminUnlinkCryptoWithdrawalAddress } from "@/lib/admin.functions";
+import { adminListClients, adminPromote, adminAdjustWallet, adminResetClientPassword, adminGetAccess, adminUnlinkCryptoWithdrawalAddress, adminEnsureCopiChatAgent } from "@/lib/admin.functions";
 import { AdminShell } from "@/components/layout/admin-shell";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
@@ -18,12 +18,18 @@ const fmt = (n: any) => `$${Number(n ?? 0).toLocaleString()}`;
 
 function AdminClients() {
   const listFn = useServerFn(adminListClients);
+  const ensureAgentFn = useServerFn(adminEnsureCopiChatAgent);
   const promoteFn = useServerFn(adminPromote);
   const resetPasswordFn = useServerFn(adminResetClientPassword);
   const unlinkAddressFn = useServerFn(adminUnlinkCryptoWithdrawalAddress);
   const accessFn = useServerFn(adminGetAccess);
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({ queryKey: ["admin-clients"], queryFn: () => listFn() });
+  const { data: chatAgent, isLoading: agentLoading, error: agentError } = useQuery({
+    queryKey: ["admin-copichat-agent"],
+    queryFn: () => ensureAgentFn(),
+    retry: false,
+  });
   const { data: access } = useQuery({ queryKey: ["admin-access"], queryFn: () => accessFn() });
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [accountView, setAccountView] = useState<Record<string, "copitred" | "copichat">>({});
@@ -69,6 +75,14 @@ function AdminClients() {
 
   return (
     <AdminShell title="Clients">
+      <div className="mb-4 flex flex-wrap items-center gap-4 rounded-2xl border border-sky-200 bg-sky-50 p-4">
+        <img src={chatAgent?.profile?.avatar_path ?? "/chat/copichat-agent.svg"} alt="CopiChat Assistant" className="h-12 w-12 rounded-full" />
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold">CopiChat Assistant <span className="ml-1 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-sky-800">Automation bot</span></div>
+          {agentLoading ? <div className="mt-1 text-xs text-muted-foreground">Preparing the bot profile…</div> : agentError ? <div className="mt-1 text-xs text-destructive">Could not prepare bot profile: {(agentError as Error).message}</div> : <div className="mt-1 text-xs text-muted-foreground">CopiChat number: <span className="font-mono font-semibold text-foreground">{chatAgent?.profile?.chat_number}</span> · This is an automation account, not a funded client.</div>}
+        </div>
+        {chatAgent?.profile?.chat_number && <p className="w-full text-xs text-slate-600 sm:w-auto">In a group, choose <strong>Add member</strong> and search <strong>CopiChat Assistant</strong> or this number.</p>}
+      </div>
       <div className="glass-card overflow-hidden rounded-2xl">
         <div className="grid grid-cols-[1fr_1fr_120px_120px_60px] gap-2 border-b border-border/60 px-4 py-3 text-xs font-semibold uppercase text-muted-foreground">
           <div>Name</div>
