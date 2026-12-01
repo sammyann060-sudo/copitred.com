@@ -137,13 +137,34 @@ export const adminListClients = createServerFn({ method: "GET" })
       .select("*")
       .order("created_at", { ascending: false })
       .limit(500);
-    const profileIds = (profiles ?? []).map((p) => p.id);
+    const { data: chatAccounts, error: chatAccountError } = await admin
+      .from("copichat_accounts")
+      .select("user_id,trade_user_id,trade_email,activated_at");
+    if (chatAccountError && chatAccountError.code !== "42P01") throw chatAccountError;
+    const linkedChatAccounts = chatAccounts ?? [];
+    const linkedChatUserIds = new Set(linkedChatAccounts.map((account: any) => account.user_id));
+    const tradeProfiles = (profiles ?? []).filter((profile: any) => !linkedChatUserIds.has(profile.id));
+    const profileIds = tradeProfiles.map((p: any) => p.id);
+    const chatUserIds = linkedChatAccounts.map((account: any) => account.user_id);
+    const [{ data: chatProfiles }, { data: chatAuthProfiles }] = await Promise.all([
+      chatUserIds.length
+        ? admin.from("copichat_profiles").select("user_id,nickname,chat_number,avatar_path,updated_at").in("user_id", chatUserIds)
+        : Promise.resolve({ data: [] }),
+      chatUserIds.length
+        ? admin.from("profiles").select("id,email,full_name,created_at").in("id", chatUserIds)
+        : Promise.resolve({ data: [] }),
+    ]);
+    const chatAccountByTradeUser = new Map(
+      linkedChatAccounts.map((account: any) => [account.trade_user_id, account]),
+    );
+    const chatProfileByUser = new Map((chatProfiles ?? []).map((profile: any) => [profile.user_id, profile]));
+    const chatAuthProfileByUser = new Map((chatAuthProfiles ?? []).map((profile: any) => [profile.id, profile]));
     const { data: roles } = profileIds.length
       ? await admin.from("user_roles").select("user_id,role").in("user_id", profileIds)
       : { data: [] };
     const roleMap = new Map<string, string[]>();
     (roles ?? []).forEach((r: any) => roleMap.set(r.user_id, [...(roleMap.get(r.user_id) ?? []), r.role]));
-    const visibleProfiles = (profiles ?? []).filter((p: any) =>
+    const visibleProfiles = tradeProfiles.filter((p: any) =>
       role === "super_admin" || !(roleMap.get(p.id) ?? []).includes("super_admin"),
     );
     const ids = visibleProfiles.map((p: any) => p.id);
@@ -167,6 +188,15 @@ export const adminListClients = createServerFn({ method: "GET" })
       ...p,
       wallet: walletMap.get(p.id) ?? null,
       trades: tradeMap.get(p.id) ?? [],
+      copichat_account: (() => {
+        const account = chatAccountByTradeUser.get(p.id) as any;
+        if (!account) return null;
+        return {
+          ...account,
+          profile: chatProfileByUser.get(account.user_id) ?? null,
+          auth_profile: chatAuthProfileByUser.get(account.user_id) ?? null,
+        };
+      })(),
       role: role === "super_admin" ? (roleMap.get(p.id) ?? []).find((r) => r !== "client") ?? "client" : "client",
     }));
   });

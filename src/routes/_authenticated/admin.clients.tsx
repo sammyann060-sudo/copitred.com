@@ -26,6 +26,7 @@ function AdminClients() {
   const { data, isLoading } = useQuery({ queryKey: ["admin-clients"], queryFn: () => listFn() });
   const { data: access } = useQuery({ queryKey: ["admin-access"], queryFn: () => accessFn() });
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [accountView, setAccountView] = useState<Record<string, "copitred" | "copichat">>({});
 
   const adjustFn = useServerFn(adminAdjustWallet);
   const [adjInput, setAdjInput] = useState<Record<string, string>>({});
@@ -101,6 +102,24 @@ function AdminClients() {
               </button>
               {isOpen && (
                 <div className="bg-muted/20 px-4 py-4">
+                  {c.copichat_account && <div className="mb-4 flex gap-2 border-b border-border/60 pb-3">
+                    <button onClick={() => setAccountView((views) => ({ ...views, [c.id]: "copitred" }))} className={`rounded-lg px-3 py-2 text-xs font-semibold ${accountView[c.id] !== "copichat" ? "bg-black text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>CopiTrade account</button>
+                    <button onClick={() => setAccountView((views) => ({ ...views, [c.id]: "copichat" }))} className={`rounded-lg px-3 py-2 text-xs font-semibold ${accountView[c.id] === "copichat" ? "bg-sky-600 text-white" : "bg-card text-muted-foreground hover:bg-muted"}`}>CopiChat account</button>
+                  </div>}
+                  {c.copichat_account && accountView[c.id] === "copichat" ? (
+                    <div className="rounded-xl border border-border/60 bg-card p-4">
+                      <h3 className="mb-4 text-sm font-semibold">Linked CopiChat account</h3>
+                      <div className="grid gap-4 md:grid-cols-3">
+                        <Info label="CopiChat login email" value={c.copichat_account.auth_profile?.email ?? "Unavailable"} />
+                        <Info label="Nickname" value={c.copichat_account.profile?.nickname ?? "Profile not set up"} />
+                        <Info label="CopiChat number" value={c.copichat_account.profile?.chat_number ?? "—"} />
+                        <Info label="Linked to Trade email" value={c.copichat_account.trade_email} />
+                        <Info label="CopiChat account created" value={c.copichat_account.activated_at ? new Date(c.copichat_account.activated_at).toLocaleString() : "—"} />
+                        <Info label="CopiChat profile photo" value={c.copichat_account.profile?.avatar_path ? "Set" : "Not set"} />
+                      </div>
+                      <p className="mt-4 text-xs text-muted-foreground">This CopiChat login belongs to this CopiTrade client and is not counted as another client.</p>
+                    </div>
+                  ) : <>
                   <div className="grid gap-4 md:grid-cols-3">
                     <Info label="Phone" value={c.phone ?? "â€”"} />
                     <Info label="Country" value={c.country_name ? `${c.country_name}${c.country_code ? ` (${c.country_code})` : ""}` : "—"} />
@@ -231,6 +250,7 @@ function AdminClients() {
                       ))}
                     </div>
                   )}
+                  </>}
                 </div>
               )}
             </div>
