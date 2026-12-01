@@ -152,7 +152,7 @@ function CopiChatAdmin() {
           <div className="grid gap-5 md:grid-cols-2">
             <label className="text-sm font-medium">Post interval
               <select value={agentSettings.post_interval_hours} onChange={(event) => setAgentSettings((current) => ({ ...current, post_interval_hours: Number(event.target.value) }))} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-sky-500">
-                {Array.from({ length: 24 }, (_, index) => index + 1).map((hours) => <option key={hours} value={hours}>Every {hours} {hours === 1 ? "hour" : "hours"}</option>)}
+                {[1, 2, 3, 4, 6, 8, 12, 24].map((hours) => <option key={hours} value={hours}>Every {hours} {hours === 1 ? "hour" : "hours"}</option>)}
               </select>
             </label>
             <fieldset className="space-y-2"><legend className="mb-2 text-sm font-medium">Post content</legend>
