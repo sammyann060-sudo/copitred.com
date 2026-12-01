@@ -736,7 +736,7 @@ export const adminGenerateCopyTradeSignal = createServerFn({ method: "POST" })
     z
       .object({
         trade_type: z.enum(["daily", "locked7", "locked30"]),
-        min_copy_amount: z.number().min(1).max(1_000_000).optional().default(1),
+        min_copy_amount: z.number().min(500).max(1_000_000).optional().default(500),
       })
       .parse(d),
   )

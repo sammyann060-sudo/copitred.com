@@ -87,9 +87,9 @@ function CopyTradingAdminPage() {
   const [analystForm, setAnalystForm] = useState<any>(emptyAnalyst);
   const [analystAvatarFile, setAnalystAvatarFile] = useState<File | null>(null);
   const [signalMinimums, setSignalMinimums] = useState<Record<CopyTradeType, number>>({
-    daily: 1,
-    locked7: 1,
-    locked30: 1,
+    daily: 500,
+    locked7: 500,
+    locked30: 500,
   });
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin-copy-trading"] });
@@ -674,7 +674,7 @@ function SignalButton({
           <div className="text-sm font-semibold">{label}</div>
           <div className="text-xs text-muted-foreground">{hint}</div>
         </div>
-        <Button type="button" size="sm" onClick={onClick} disabled={disabled || minAmount < 1}>
+        <Button type="button" size="sm" onClick={onClick} disabled={disabled || minAmount < 500}>
           <Plus className="mr-1 h-4 w-4" /> Code
         </Button>
       </div>
@@ -682,7 +682,7 @@ function SignalButton({
         <Label>Minimum amount</Label>
         <Input
           type="number"
-          min={1}
+          min={500}
           value={minAmount}
           onChange={(e) => onMinChange(Number(e.target.value))}
         />
