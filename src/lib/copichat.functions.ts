@@ -9,6 +9,49 @@ const createCopiChatAccountSchema = z.object({
   chatEmail: z.string().email().max(255),
   chatPassword: z.string().min(8).max(72),
 });
+const copichatTradeLoginSchema = z.object({
+  tradeEmail: z.string().email().max(255),
+  tradePassword: z.string().min(6).max(72),
+});
+
+export const checkCopiChatTradeAccount = createServerFn({ method: "POST" })
+  .validator((data: unknown) => copichatTradeLoginSchema.parse(data))
+  .handler(async ({ data }) => {
+    const url = readEnvValue("SUPABASE_URL", "VITE_SUPABASE_URL");
+    const publishableKey = readEnvValue("SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY");
+    if (!url || !publishableKey) throw new Error("CopiChat account check is unavailable. Contact support.");
+
+    const verifier = createClient(url, publishableKey, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storage: undefined },
+    });
+    const { data: trade, error: verifyError } = await verifier.auth.signInWithPassword({
+      email: data.tradeEmail,
+      password: data.tradePassword,
+    });
+    if (verifyError || !trade.user) throw new Error("The copitred Trade email or password is incorrect.");
+    if (trade.user.user_metadata?.copichat_account === true) {
+      throw new Error("Enter your copitred Trade login, not your CopiChat login.");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const admin = supabaseAdmin as any;
+    const { data: tradeRoles, error: roleError } = await admin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", trade.user.id)
+      .in("role", ["client", "admin", "super_admin"])
+      .limit(1);
+    if (roleError) throw roleError;
+    if (!tradeRoles?.length) throw new Error("This login is not linked to a copitred Trade account.");
+
+    const { data: existing, error: lookupError } = await admin
+      .from("copichat_accounts")
+      .select("user_id")
+      .eq("trade_user_id", trade.user.id)
+      .maybeSingle();
+    if (lookupError) throw lookupError;
+    return { hasCopiChatAccount: Boolean(existing) };
+  });
 
 export const createCopiChatAccount = createServerFn({ method: "POST" })
   .validator((data: unknown) => createCopiChatAccountSchema.parse(data))

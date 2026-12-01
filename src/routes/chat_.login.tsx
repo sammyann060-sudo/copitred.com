@@ -4,7 +4,7 @@ import { ArrowLeft, Eye, EyeOff, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 import { copichatSupabase, verifyTradeAccount } from "@/integrations/supabase/copichat";
-import { createCopiChatAccount } from "@/lib/copichat.functions";
+import { checkCopiChatTradeAccount, createCopiChatAccount } from "@/lib/copichat.functions";
 
 export const Route = createFileRoute("/chat_/login")({
   head: () => ({
@@ -22,6 +22,7 @@ export const Route = createFileRoute("/chat_/login")({
 });
 
 type TradeIdentity = { tradeEmail: string; tradePassword: string };
+const linkedCopiChatMessage = "This copitred Trade account already has a CopiChat login. Your Trade credentials cannot sign in to CopiChat; use the separate CopiChat email and password you created.";
 
 function CopiChatLogin() {
   const navigate = useNavigate();
@@ -33,6 +34,14 @@ function CopiChatLogin() {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const createAccountFn = useServerFn(createCopiChatAccount);
+  const checkTradeAccountFn = useServerFn(checkCopiChatTradeAccount);
+
+  async function verifyTradeAndCheckExisting(tradeEmail: string, tradePassword: string) {
+    const identity = await verifyTradeAccount(tradeEmail, tradePassword);
+    const status = await checkTradeAccountFn({ data: identity });
+    if (status.hasCopiChatAccount) throw new Error(linkedCopiChatMessage);
+    return identity;
+  }
 
   useEffect(() => {
     let active = true;
@@ -56,7 +65,7 @@ function CopiChatLogin() {
     setBusy(true);
     try {
       if (mode === "verify-trade") {
-        const identity = await verifyTradeAccount(email, password);
+        const identity = await verifyTradeAndCheckExisting(email, password);
         setTradeIdentity(identity);
         setEmail("");
         setPassword("");
@@ -78,7 +87,22 @@ function CopiChatLogin() {
         navigate({ to: "/chat", replace: true });
       } else {
         const { data, error } = await copichatSupabase.auth.signInWithPassword({ email, password });
-        if (error) throw error;
+        if (error) {
+          let identity: TradeIdentity;
+          try {
+            identity = await verifyTradeAccount(email, password);
+          } catch {
+            throw new Error("Incorrect CopiChat email or password.");
+          }
+          const tradeStatus = await checkTradeAccountFn({ data: identity });
+          if (tradeStatus.hasCopiChatAccount) throw new Error(linkedCopiChatMessage);
+          setTradeIdentity(identity);
+          setEmail("");
+          setPassword("");
+          setMode("create-chat");
+          toast.success("copitred Trade account verified. Create a separate CopiChat login.");
+          return;
+        }
         const { data: hasAccount, error: accountError } = await copichatSupabase.rpc("copichat_has_account");
         if (accountError) throw accountError;
         if (!hasAccount) {
@@ -91,6 +115,13 @@ function CopiChatLogin() {
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not continue.";
+      if (message === linkedCopiChatMessage || message.includes("already has a CopiChat login")) {
+        setMode("signin");
+        setTradeIdentity(null);
+        setEmail("");
+        setPassword("");
+        setConfirmPassword("");
+      }
       if (mode === "verify-trade" && /invalid login credentials|invalid email or password/i.test(message)) {
         toast.error("That copitred Trade email and password did not match.");
       } else {

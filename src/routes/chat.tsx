@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft, AudioLines, Bell, CircleHelp, Download, Hash, ImagePlus, LoaderCircle,
-  LogOut, Menu, MessageCircle, MoreHorizontal, Plus, Search, Send, Smile, Trash2, Users, X,
+  LogOut, Menu, MessageCircle, MoreHorizontal, Plus, Search, Send, Shield, Smile, Trash2, Users, X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
