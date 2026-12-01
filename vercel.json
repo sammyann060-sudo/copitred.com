@@ -9,7 +9,7 @@
     },
     {
       "path": "/api/public/cron/copichat-agent",
-      "schedule": "5 5 * * *"
+      "schedule": "5 * * * *"
     }
   ]
 }

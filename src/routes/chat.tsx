@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft, AudioLines, Bell, CircleHelp, Download, Hash, ImagePlus, LoaderCircle, Reply,
-  LogOut, Menu, MessageCircle, MoreHorizontal, Plus, Search, Send, Shield, Smile, Trash2, Users, X,
+  LogOut, Menu, MessageCircle, MoreHorizontal, Plus, Search, Send, Smile, Trash2, Users, X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -92,6 +92,7 @@ function CopiChat() {
   const recorder = useRef<MediaRecorder | null>(null);
   const recordedParts = useRef<Blob[]>([]);
   const audioContext = useRef<AudioContext | null>(null);
+  const logoClicks = useRef<number[]>([]);
 
   useEffect(() => {
     setNotificationsEnabled(window.localStorage.getItem("copichat-notifications") === "on");
@@ -643,7 +644,18 @@ function CopiChat() {
   function SidebarContent() {
     return <>
       <div className="flex items-center justify-between px-5 pb-5 pt-5">
-        <div className="flex items-center gap-3"><div className="grid h-10 w-10 place-items-center rounded-xl bg-sky-500 text-white"><MessageCircle className="h-5 w-5" /></div><div><div className="font-bold text-white">CopiChat</div><div className="text-xs text-slate-400">copitred.site</div></div></div>
+        <button onClick={() => {
+          if (!isAdmin) return;
+          const now = Date.now();
+          logoClicks.current = [...logoClicks.current.filter((time) => now - time < 1800), now];
+          if (logoClicks.current.length >= 5) {
+            logoClicks.current = [];
+            setSidebarOpen(false);
+            void navigate({ to: "/chat/admin" });
+          }
+        }} aria-label={isAdmin ? "CopiChat logo; click five times to open admin" : "CopiChat"} title={isAdmin ? "Click five times to open admin" : undefined} className="flex items-center gap-3 text-left">
+          <span className="grid h-10 w-10 place-items-center rounded-xl bg-sky-500 text-white"><MessageCircle className="h-5 w-5" /></span><span><span className="block font-bold text-white">CopiChat</span><span className="block text-xs text-slate-400">copitred.site</span></span>
+        </button>
         <button onClick={() => setSidebarOpen(false)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 md:hidden" aria-label="Close navigation"><X className="h-5 w-5" /></button>
       </div>
       <button onClick={() => { setNicknameDraft(profile?.nickname ?? displayName); setProfileOpen(true); setSidebarOpen(false); }} className="mx-4 mb-4 flex items-center gap-3 rounded-xl bg-slate-900 px-3 py-3 text-left hover:bg-slate-800"><span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-sky-100 text-sm font-bold text-sky-700">{avatarUrl(profile?.avatar_path) ? <img src={avatarUrl(profile?.avatar_path)!} alt="" className="h-full w-full object-cover" /> : displayName.slice(0, 2).toUpperCase()}</span><span className="min-w-0"><span className="block truncate text-sm font-medium text-white">{displayName}</span><span className="block text-[11px] text-sky-300">{profile?.chat_number ?? "CopiChat profile"}</span></span></button>
@@ -660,7 +672,6 @@ function CopiChat() {
         {directRooms.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">Add friends by their CopiChat number</p>}
       </div>
       <button onClick={() => { setFriendSearch(""); setChooser("friends"); setSidebarOpen(false); }} className="mx-3 mt-2 flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-400 hover:bg-slate-900 hover:text-white"><Users className="h-4 w-4" /> Find friends {friendRequests.filter((request) => request.recipient_id === user.id && request.status === "pending").length > 0 && <span className="ml-auto rounded-full bg-sky-600 px-2 py-0.5 text-[10px] text-white">{friendRequests.filter((request) => request.recipient_id === user.id && request.status === "pending").length}</span>}</button>
-      {isAdmin && <Link to="/chat/admin" onClick={() => setSidebarOpen(false)} className="mx-3 mt-auto mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-400 hover:bg-slate-900 hover:text-white"><Shield className="h-4 w-4" /> Admin panel</Link>}
       <button onClick={() => { setSupportOpen(true); setActiveRoom(null); setSidebarOpen(false); void refreshSupport(); }} className={`mx-3 mb-4 flex items-center gap-3 rounded-xl px-3 py-3 text-sm ${supportOpen ? "bg-slate-800 text-white" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}><CircleHelp className="h-4 w-4" /> Support</button>
     </>;
   }

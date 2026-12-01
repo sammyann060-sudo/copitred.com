@@ -1,11 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, LoaderCircle, MessageCircle, RefreshCw, Search, Shield, Trash2, Users } from "lucide-react";
+import { ArrowLeft, Bot, LoaderCircle, MessageCircle, RefreshCw, Search, Shield, Trash2, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { copichatSupabase } from "@/integrations/supabase/copichat";
 
 type AdminOverview = { chat_users: number; group_count: number; private_chat_count: number; message_count: number };
 type AdminMessage = { id: string; room_id: string; room_name: string; room_kind: "group" | "direct"; sender_id: string; sender_nickname: string; content: string; media_type: string | null; created_at: string };
+type AgentSettings = { post_interval_hours: number; news_enabled: boolean; trading_tips_enabled: boolean; motivation_enabled: boolean; auto_accept_join_requests: boolean };
+const defaultAgentSettings: AgentSettings = { post_interval_hours: 2, news_enabled: true, trading_tips_enabled: true, motivation_enabled: true, auto_accept_join_requests: false };
 
 export const Route = createFileRoute("/chat_/admin")({
   head: () => ({ meta: [{ title: "CopiChat Admin" }, { name: "theme-color", content: "#0ea5e9" }] }),
@@ -20,6 +22,9 @@ function CopiChatAdmin() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [messages, setMessages] = useState<AdminMessage[]>([]);
   const [search, setSearch] = useState("");
+  const [agentSettings, setAgentSettings] = useState<AgentSettings>(defaultAgentSettings);
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [savingSettings, setSavingSettings] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -34,6 +39,23 @@ function CopiChatAdmin() {
     }
     setOverview((overviewResult.data?.[0] ?? null) as AdminOverview | null);
     setMessages((messageResult.data ?? []) as AdminMessage[]);
+  }, []);
+
+  const loadAgentSettings = useCallback(async () => {
+    const { data, error } = await copichatSupabase.rpc("copichat_get_agent_settings");
+    if (error) {
+      toast.error(error.message || "Could not load CopiChat Assistant settings.");
+      return;
+    }
+    const row = Array.isArray(data) ? data[0] : data;
+    if (row) setAgentSettings({
+      post_interval_hours: Number(row.post_interval_hours) || 2,
+      news_enabled: Boolean(row.news_enabled),
+      trading_tips_enabled: Boolean(row.trading_tips_enabled),
+      motivation_enabled: Boolean(row.motivation_enabled),
+      auto_accept_join_requests: Boolean(row.auto_accept_join_requests),
+    });
+    setSettingsLoaded(true);
   }, []);
 
   useEffect(() => {
@@ -56,6 +78,7 @@ function CopiChatAdmin() {
         return;
       }
       void loadDashboard();
+      void loadAgentSettings();
     };
     void checkSession();
     const { data: auth } = copichatSupabase.auth.onAuthStateChange((_event, session) => {
@@ -68,7 +91,22 @@ function CopiChatAdmin() {
       alive = false;
       auth.subscription.unsubscribe();
     };
-  }, [loadDashboard, navigate]);
+  }, [loadAgentSettings, loadDashboard, navigate]);
+
+  async function saveAgentSettings(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSavingSettings(true);
+    const { error } = await copichatSupabase.rpc("copichat_update_agent_settings", {
+      _post_interval_hours: agentSettings.post_interval_hours,
+      _news_enabled: agentSettings.news_enabled,
+      _trading_tips_enabled: agentSettings.trading_tips_enabled,
+      _motivation_enabled: agentSettings.motivation_enabled,
+      _auto_accept_join_requests: agentSettings.auto_accept_join_requests,
+    });
+    setSavingSettings(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success("CopiChat Assistant settings saved.");
+  }
 
   async function deleteMessage(messageId: string) {
     if (!window.confirm("Delete this message for everyone? This cannot be undone.")) return;
@@ -106,6 +144,24 @@ function CopiChatAdmin() {
           ["CopiChat accounts", overview?.chat_users, Users], ["Groups", overview?.group_count, Users],
           ["Private chats", overview?.private_chat_count, MessageCircle], ["Messages", overview?.message_count, MessageCircle],
         ].map(([label, value, Icon]: any) => <article key={label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><div className="flex items-center justify-between"><span className="text-xs text-slate-500">{label}</span><Icon className="h-4 w-4 text-sky-600" /></div><div className="mt-3 text-2xl font-bold">{Number(value ?? 0).toLocaleString()}</div></article>)}
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-100 text-sky-700"><Bot className="h-5 w-5" /></span><div><h2 className="font-semibold">CopiChat Assistant settings</h2><p className="mt-1 text-sm text-slate-500">Choose what the assistant shares and how often. Scheduled posts run in Kenya time and only appear in groups where the assistant is a member.</p></div></div>
+        <form onSubmit={(event) => void saveAgentSettings(event)} className="mt-5">
+          <div className="grid gap-5 md:grid-cols-2">
+            <label className="text-sm font-medium">Post interval
+              <select value={agentSettings.post_interval_hours} onChange={(event) => setAgentSettings((current) => ({ ...current, post_interval_hours: Number(event.target.value) }))} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-sky-500">
+                {Array.from({ length: 24 }, (_, index) => index + 1).map((hours) => <option key={hours} value={hours}>Every {hours} {hours === 1 ? "hour" : "hours"}</option>)}
+              </select>
+            </label>
+            <fieldset className="space-y-2"><legend className="mb-2 text-sm font-medium">Post content</legend>
+              {([["news_enabled", "Market news headlines"], ["trading_tips_enabled", "Trading education and risk reminders"], ["motivation_enabled", "Welcome and motivational posts"]] as const).map(([key, label]) => <label key={key} className="flex items-center gap-2.5 text-sm text-slate-700"><input type="checkbox" checked={agentSettings[key]} onChange={(event) => setAgentSettings((current) => ({ ...current, [key]: event.target.checked }))} className="h-4 w-4 accent-sky-600" />{label}</label>)}
+            </fieldset>
+          </div>
+          <label className="mt-5 flex items-start gap-2.5 rounded-xl border border-slate-200 p-3 text-sm"><input type="checkbox" checked={agentSettings.auto_accept_join_requests} onChange={(event) => setAgentSettings((current) => ({ ...current, auto_accept_join_requests: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-sky-600" /><span><span className="font-medium">Automatically accept group join requests</span><span className="mt-0.5 block text-xs text-slate-500">Applies only to groups that include CopiChat Assistant. The group will still show the join event and welcome message.</span></span></label>
+          <div className="mt-4 flex flex-wrap items-center gap-3"><button disabled={!settingsLoaded || savingSettings} className="h-10 rounded-xl bg-sky-600 px-4 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50">{savingSettings ? "Saving…" : "Save assistant settings"}</button><span className="text-xs text-slate-500">Auto-posted trade codes and profit settings are paused until verified broker results are available. The assistant cannot promise or credit a 2.4% return.</span></div>
+        </form>
       </section>
 
       <section className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
