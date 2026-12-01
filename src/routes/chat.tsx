@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft, AudioLines, Bell, CircleHelp, Download, Hash, ImagePlus, LoaderCircle,
-  LogOut, Menu, MessageCircle, MoreHorizontal, Plus, Search, Send, Smile, Users, X,
+  LogOut, Menu, MessageCircle, MoreHorizontal, Plus, Search, Send, Smile, Trash2, Users, X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -284,6 +284,7 @@ function CopiChat() {
     void refreshMessages(activeRoom);
     const channel = copichatSupabase.channel(`copichat-room-${activeRoom.id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "copichat_messages", filter: `room_id=eq.${activeRoom.id}` }, () => void refreshMessages(activeRoom))
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "copichat_messages" }, () => void refreshMessages(activeRoom))
       .subscribe();
     return () => { void copichatSupabase.removeChannel(channel); };
   }, [activeRoom?.id, user?.id]);
@@ -513,6 +514,18 @@ function CopiChat() {
     }
   }
 
+  async function deleteChatMessage(messageId: string) {
+    if (!window.confirm("Delete this message for everyone? This cannot be undone.")) return;
+    const { data: attachmentPath, error } = await copichatSupabase.rpc("copichat_delete_message", { _message: messageId });
+    if (error) { toast.error(error.message); return; }
+    setMessages((current) => current.filter((message) => message.id !== messageId));
+    if (attachmentPath) {
+      const { error: storageError } = await copichatSupabase.storage.from("copichat-media").remove([attachmentPath as string]);
+      if (storageError) toast.message("Message deleted. Its attachment could not be removed from storage.");
+    }
+    toast.success("Message deleted for everyone.");
+  }
+
   const { data: supportRows, refetch: refreshSupport } = useQuery({
     queryKey: ["copichat", "support", user?.id, isAdmin],
     enabled: Boolean(user && supportOpen),
@@ -563,7 +576,8 @@ function CopiChat() {
         {directRooms.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">Add friends by their CopiChat number</p>}
       </div>
       <button onClick={() => { setFriendSearch(""); setChooser("friends"); setSidebarOpen(false); }} className="mx-3 mt-2 flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-slate-400 hover:bg-slate-900 hover:text-white"><Users className="h-4 w-4" /> Find friends {friendRequests.filter((request) => request.recipient_id === user.id && request.status === "pending").length > 0 && <span className="ml-auto rounded-full bg-sky-600 px-2 py-0.5 text-[10px] text-white">{friendRequests.filter((request) => request.recipient_id === user.id && request.status === "pending").length}</span>}</button>
-      <button onClick={() => { setSupportOpen(true); setActiveRoom(null); setSidebarOpen(false); void refreshSupport(); }} className={`mx-3 mt-auto mb-4 flex items-center gap-3 rounded-xl px-3 py-3 text-sm ${supportOpen ? "bg-slate-800 text-white" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}><CircleHelp className="h-4 w-4" /> Support</button>
+      {isAdmin && <Link to="/chat/admin" onClick={() => setSidebarOpen(false)} className="mx-3 mt-auto mb-1 flex items-center gap-3 rounded-xl px-3 py-3 text-sm text-slate-400 hover:bg-slate-900 hover:text-white"><Shield className="h-4 w-4" /> Admin panel</Link>}
+      <button onClick={() => { setSupportOpen(true); setActiveRoom(null); setSidebarOpen(false); void refreshSupport(); }} className={`mx-3 mb-4 flex items-center gap-3 rounded-xl px-3 py-3 text-sm ${supportOpen ? "bg-slate-800 text-white" : "text-slate-400 hover:bg-slate-900 hover:text-white"}`}><CircleHelp className="h-4 w-4" /> Support</button>
     </>;
   }
 
@@ -595,7 +609,7 @@ function CopiChat() {
               {activeRoom && !loadingMessages && messages.length === 0 && <div className="grid h-full place-items-center text-sm text-slate-400">This is the beginning of the conversation.</div>}
               {messages.map((message) => {
                 const own = message.sender_id === user.id;
-                return <article key={message.id} className={`flex gap-3 ${own ? "flex-row-reverse" : ""}`}><div className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold ${own ? "bg-violet-100 text-violet-700" : "bg-sky-100 text-sky-700"}`}>{participantName(message.sender_id).slice(0, 2).toUpperCase()}</div><div className={`max-w-[85%] min-w-0 ${own ? "text-right" : ""}`}><div className={`mb-1 flex items-baseline gap-2 text-left ${own ? "justify-end" : ""}`}><span className="text-sm font-semibold">{own ? "You" : participantName(message.sender_id)}</span><time className="text-[10px] text-slate-400">{new Date(message.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time></div><div className={`inline-block rounded-2xl px-4 py-2.5 text-left text-sm leading-6 ${own ? "bg-sky-600 text-white" : "bg-slate-100 text-slate-700"}`}>{message.content && <p className="whitespace-pre-wrap break-words">{message.content}</p>}{message.mediaUrl && message.media_type === "image" && <a href={message.mediaUrl} target="_blank" rel="noreferrer"><img src={message.mediaUrl} alt="Image attachment" className="mt-1 max-h-72 max-w-full rounded-lg object-contain" /></a>}{message.mediaUrl && message.media_type === "audio" && <audio controls src={message.mediaUrl} className="max-w-full" />}{message.media_path && !message.mediaUrl && <span className="text-xs opacity-75">Attachment is unavailable</span>}</div></div></article>;
+                return <article key={message.id} className={`flex gap-3 ${own ? "flex-row-reverse" : ""}`}><div className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold ${own ? "bg-violet-100 text-violet-700" : "bg-sky-100 text-sky-700"}`}>{participantName(message.sender_id).slice(0, 2).toUpperCase()}</div><div className={`max-w-[85%] min-w-0 ${own ? "text-right" : ""}`}><div className={`mb-1 flex items-baseline gap-2 text-left ${own ? "justify-end" : ""}`}><span className="text-sm font-semibold">{own ? "You" : participantName(message.sender_id)}</span><time className="text-[10px] text-slate-400">{new Date(message.created_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>{(isAdmin || (activeRoom?.kind === "group" && ["owner", "admin"].includes(activeRoom.myRole ?? ""))) && <button onClick={() => void deleteChatMessage(message.id)} title="Delete for everyone" aria-label="Delete message for everyone" className="ml-auto grid h-7 w-7 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600"><Trash2 className="h-3.5 w-3.5" /></button>}</div><div className={`inline-block rounded-2xl px-4 py-2.5 text-left text-sm leading-6 ${own ? "bg-sky-600 text-white" : "bg-slate-100 text-slate-700"}`}>{message.content && <p className="whitespace-pre-wrap break-words">{message.content}</p>}{message.mediaUrl && message.media_type === "image" && <a href={message.mediaUrl} target="_blank" rel="noreferrer"><img src={message.mediaUrl} alt="Image attachment" className="mt-1 max-h-72 max-w-full rounded-lg object-contain" /></a>}{message.mediaUrl && message.media_type === "audio" && <audio controls src={message.mediaUrl} className="max-w-full" />}{message.media_path && !message.mediaUrl && <span className="text-xs opacity-75">Attachment is unavailable</span>}</div></div></article>;
               })}
             </div>
             {activeRoom && <form onSubmit={sendText} className="relative border-t border-slate-100 p-3 sm:px-5 sm:py-4"><div className="flex items-end gap-1.5 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm sm:gap-2 sm:p-2.5"><input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(event) => { const file = event.target.files?.[0]; if (file) void sendMedia(file, "image"); event.target.value = ""; }} /><button type="button" onClick={() => fileInput.current?.click()} disabled={sending} aria-label="Add image" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><ImagePlus className="h-5 w-5" /></button><div className="relative"><button type="button" onClick={() => setEmojiOpen((open) => !open)} aria-label="Choose emoji" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"><Smile className="h-5 w-5" /></button>{emojiOpen && <div className="absolute bottom-12 left-0 z-20 grid w-52 grid-cols-6 gap-1 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">{emojis.map((emoji) => <button key={emoji} type="button" onClick={() => { setDraft((current) => `${current}${emoji}`); setEmojiOpen(false); }} className="rounded p-1 text-xl hover:bg-slate-100">{emoji}</button>)}</div>}</div><textarea rows={1} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} maxLength={4000} placeholder={`Message ${activeRoom.kind === "group" ? `#${activeRoom.name}` : activeRoom.label ?? "private chat"}`} className="max-h-28 min-h-9 min-w-0 flex-1 resize-y bg-transparent px-1 py-2 text-sm outline-none placeholder:text-slate-400" /><button type="button" onClick={() => void toggleRecording()} disabled={sending} aria-label={recording ? "Stop recording voice note" : "Record voice note"} className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${recording ? "animate-pulse bg-rose-50 text-rose-600" : "text-slate-400 hover:bg-slate-100 hover:text-slate-700"}`}><AudioLines className="h-5 w-5" /></button><button type="submit" disabled={!draft.trim() || sending} aria-label="Send message" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sky-600 text-white disabled:opacity-40">{sending ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</button></div><div className="mt-1.5 px-2 text-[10px] text-slate-400">Enter to send · Shift + Enter for a new line</div></form>}

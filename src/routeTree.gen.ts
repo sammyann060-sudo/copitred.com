@@ -20,6 +20,7 @@ import { Route as AuthenticatedTeamRouteImport } from './routes/_authenticated/t
 import { Route as AuthenticatedTradeRouteImport } from './routes/_authenticated/trade'
 import { Route as AuthenticatedTransactionsRouteImport } from './routes/_authenticated/transactions'
 import { Route as AuthenticatedWalletRouteImport } from './routes/_authenticated/wallet'
+import { Route as ChatAdminRouteImport } from './routes/chat_.admin'
 import { Route as ChatLoginRouteImport } from './routes/chat_.login'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
 import { Route as AuthenticatedAdminAccountsRouteImport } from './routes/_authenticated/admin.accounts'
@@ -98,6 +99,11 @@ const AuthenticatedWalletRoute = AuthenticatedWalletRouteImport.update({
   id: '/wallet',
   path: '/wallet',
   getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const ChatAdminRoute = ChatAdminRouteImport.update({
+  id: '/chat_/admin',
+  path: '/chat/admin',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ChatLoginRoute = ChatLoginRouteImport.update({
   id: '/chat_/login',
@@ -238,6 +244,7 @@ export interface FileRoutesByFullPath {
   '/trade': typeof AuthenticatedTradeRouteWithChildren
   '/transactions': typeof AuthenticatedTransactionsRoute
   '/wallet': typeof AuthenticatedWalletRoute
+  '/chat/admin': typeof ChatAdminRoute
   '/chat/login': typeof ChatLoginRoute
   '/admin/accounts': typeof AuthenticatedAdminAccountsRoute
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
@@ -272,6 +279,7 @@ export interface FileRoutesByTo {
   '/team': typeof AuthenticatedTeamRoute
   '/transactions': typeof AuthenticatedTransactionsRoute
   '/wallet': typeof AuthenticatedWalletRoute
+  '/chat/admin': typeof ChatAdminRoute
   '/chat/login': typeof ChatLoginRoute
   '/admin/accounts': typeof AuthenticatedAdminAccountsRoute
   '/admin/clients': typeof AuthenticatedAdminClientsRoute
@@ -309,6 +317,7 @@ export interface FileRoutesById {
   '/_authenticated/trade': typeof AuthenticatedTradeRouteWithChildren
   '/_authenticated/transactions': typeof AuthenticatedTransactionsRoute
   '/_authenticated/wallet': typeof AuthenticatedWalletRoute
+  '/chat_/admin': typeof ChatAdminRoute
   '/chat_/login': typeof ChatLoginRoute
   '/_authenticated/admin/accounts': typeof AuthenticatedAdminAccountsRoute
   '/_authenticated/admin/clients': typeof AuthenticatedAdminClientsRoute
@@ -346,6 +355,7 @@ export interface FileRouteTypes {
     | '/trade'
     | '/transactions'
     | '/wallet'
+    | '/chat/admin'
     | '/chat/login'
     | '/admin/accounts'
     | '/admin/clients'
@@ -380,6 +390,7 @@ export interface FileRouteTypes {
     | '/team'
     | '/transactions'
     | '/wallet'
+    | '/chat/admin'
     | '/chat/login'
     | '/admin/accounts'
     | '/admin/clients'
@@ -416,6 +427,7 @@ export interface FileRouteTypes {
     | '/_authenticated/trade'
     | '/_authenticated/transactions'
     | '/_authenticated/wallet'
+    | '/chat_/admin'
     | '/chat_/login'
     | '/_authenticated/admin/accounts'
     | '/_authenticated/admin/clients'
@@ -446,6 +458,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ChatRoute: typeof ChatRoute
+  ChatAdminRoute: typeof ChatAdminRoute
   ChatLoginRoute: typeof ChatLoginRoute
   ApiPublicCronPayoutsRoute: typeof ApiPublicCronPayoutsRoute
   ApiPublicMpesaCallbackRoute: typeof ApiPublicMpesaCallbackRoute
@@ -530,6 +543,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/wallet'
       preLoaderRoute: typeof AuthenticatedWalletRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/chat_/admin': {
+      id: '/chat_/admin'
+      path: '/chat/admin'
+      fullPath: '/chat/admin'
+      preLoaderRoute: typeof ChatAdminRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/chat_/login': {
       id: '/chat_/login'
@@ -780,6 +800,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ChatRoute: ChatRoute,
+  ChatAdminRoute: ChatAdminRoute,
   ChatLoginRoute: ChatLoginRoute,
   ApiPublicCronPayoutsRoute: ApiPublicCronPayoutsRoute,
   ApiPublicMpesaCallbackRoute: ApiPublicMpesaCallbackRoute,
