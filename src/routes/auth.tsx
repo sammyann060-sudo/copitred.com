@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { toast } from "sonner";
+import { getCountries, getCountryCallingCode, type CountryCode } from "libphonenumber-js";
 import { supabase } from "@/integrations/supabase/client";
 import {
   createAccountWithoutConfirmation,
@@ -44,6 +45,7 @@ function AuthPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
+  const [country, setCountry] = useState<CountryCode>("KE");
   const [refCode, setRefCode] = useState(ref ?? "");
   const [loading, setLoading] = useState(false);
   const [refRequired, setRefRequired] = useState(false);
@@ -98,6 +100,7 @@ function AuthPage() {
             password,
             fullName,
             phone,
+            country,
             refCode: refCode.trim(),
           },
         });
@@ -181,14 +184,38 @@ function AuthPage() {
                   />
                 </div>
                 <div>
+                  <Label htmlFor="country">Country</Label>
+                  <select
+                    id="country"
+                    value={country}
+                    onChange={(e) => setCountry(e.target.value as CountryCode)}
+                    required
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  >
+                    {getCountries()
+                      .map((code) => ({
+                        code,
+                        name: new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code,
+                      }))
+                      .sort((a, b) => a.name.localeCompare(b.name))
+                      .map(({ code, name }) => (
+                        <option key={code} value={code}>
+                          {name} (+{getCountryCallingCode(code)})
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div>
                   <Label htmlFor="phone">Phone</Label>
                   <Input
                     id="phone"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    placeholder="2547XXXXXXXX"
+                    type="tel"
+                    autoComplete="tel-national"
+                    placeholder={`Phone number (${getCountryCallingCode(country)})`}
                     required
-                    maxLength={15}
+                    maxLength={20}
                   />
                 </div>
               </>

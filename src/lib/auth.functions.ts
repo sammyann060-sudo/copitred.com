@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -102,6 +103,7 @@ type SignupInput = {
   password: string;
   fullName: string;
   phone: string;
+  country: CountryCode;
   refCode?: string;
 };
 
@@ -111,7 +113,8 @@ function parseSignupInput(data: unknown): SignupInput {
       email: z.string().trim().email(),
       password: z.string().min(6).max(72),
       fullName: z.string().trim().min(1).max(80),
-      phone: z.string().trim().min(1).max(15),
+      phone: z.string().trim().min(1).max(25),
+      country: z.string().length(2).transform((value) => value.toUpperCase() as CountryCode),
       refCode: z.string().trim().max(20).optional(),
     })
     .safeParse(data);
@@ -124,12 +127,26 @@ function parseSignupInput(data: unknown): SignupInput {
   return parsed.data;
 }
 
+function normalizeSignupPhone(phone: string, country: CountryCode) {
+  try {
+    getCountryCallingCode(country);
+  } catch {
+    throw new Error("Choose a valid country.");
+  }
+  const parsed = parsePhoneNumberFromString(phone, country);
+  if (!parsed?.isValid() || parsed.country !== country) {
+    throw new Error("Enter a valid phone number for the selected country.");
+  }
+  return { phone: parsed.number, countryCode: country };
+}
+
 async function createInitialUserRecords(
   supabaseAdmin: any,
   userId: string,
   email: string,
   fullName: string,
   phone: string,
+  countryCode: CountryCode,
   refCode?: string,
 ) {
   const normalizedEmail = email.trim().toLowerCase();
@@ -172,6 +189,8 @@ async function createInitialUserRecords(
       email: normalizedEmail,
       full_name: fullName.trim(),
       phone: phone.trim(),
+      country_code: countryCode,
+      country_name: new Intl.DisplayNames(["en"], { type: "region" }).of(countryCode) ?? countryCode,
       referral_code: referralCode,
       referred_by: referredBy,
     },
@@ -205,6 +224,7 @@ export const createAccountWithoutConfirmation = createServerFn({ method: "POST" 
   .validator((data: unknown) => parseSignupInput(data))
   .handler(async ({ data }) => {
     const input = data as SignupInput;
+    const normalizedPhone = normalizeSignupPhone(input.phone, input.country);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     try {
@@ -214,7 +234,8 @@ export const createAccountWithoutConfirmation = createServerFn({ method: "POST" 
         email_confirm: true,
         user_metadata: {
           full_name: input.fullName,
-          phone: input.phone,
+          phone: normalizedPhone.phone,
+          country_code: normalizedPhone.countryCode,
           referred_by_code: input.refCode?.trim().toUpperCase() || undefined,
         },
       });
@@ -222,7 +243,7 @@ export const createAccountWithoutConfirmation = createServerFn({ method: "POST" 
       if (error) {
         logAuthFailure("signup.createUser", error, {
           email: input.email.trim().toLowerCase(),
-          phone: input.phone.trim(),
+          phone: normalizedPhone.phone,
           refCode: input.refCode?.trim().toUpperCase(),
         });
         throw error;
@@ -237,7 +258,8 @@ export const createAccountWithoutConfirmation = createServerFn({ method: "POST" 
         created.user.id,
         input.email,
         input.fullName,
-        input.phone,
+        normalizedPhone.phone,
+        normalizedPhone.countryCode,
         input.refCode,
       );
 
@@ -246,7 +268,7 @@ export const createAccountWithoutConfirmation = createServerFn({ method: "POST" 
       const detailMessage = getDetailedAuthErrorMessage(error);
       logAuthFailure("signup.handler", error, {
         email: input.email.trim().toLowerCase(),
-        phone: input.phone.trim(),
+        phone: normalizedPhone.phone,
         refCode: input.refCode?.trim().toUpperCase(),
       });
 

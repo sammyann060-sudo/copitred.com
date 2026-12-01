@@ -103,6 +103,7 @@ function AdminClients() {
                 <div className="bg-muted/20 px-4 py-4">
                   <div className="grid gap-4 md:grid-cols-3">
                     <Info label="Phone" value={c.phone ?? "â€”"} />
+                    <Info label="Country" value={c.country_name ? `${c.country_name}${c.country_code ? ` (${c.country_code})` : ""}` : "—"} />
                     <Info label="Referral code" value={c.referral_code} />
                     {access?.role === "super_admin" && <Info label="Access role" value={c.role ?? "client"} />}
                     <Info label="Total deposited" value={fmt(c.wallet?.total_deposited)} />
