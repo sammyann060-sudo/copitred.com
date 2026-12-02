@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { COPICHAT_CONTENT_LIBRARY, formatCopiChatLibraryPost } from "@/lib/copichat-content";
+import { DEFAULT_COPY_TRADE_PROFIT_RATE, generateSignalCode, getSignalDurationMs, type CopyTradeSignalType } from "@/lib/copy-trade-signal";
 
 const timeZone = "Africa/Nairobi";
 
@@ -37,6 +38,56 @@ async function getMarketHeadlines() {
     } catch { /* Other feeds may still be available. */ }
   }
   return items;
+}
+
+async function generateAssistantSignals(admin: any, agentUserId: string, now: Date, hourSlot: number) {
+  const hourStart = new Date(hourSlot * 3_600_000).toISOString();
+  const hourEnd = new Date((hourSlot + 1) * 3_600_000).toISOString();
+  const { data: generatedThisHour, error: generatedError } = await admin.from("copy_trade_signals")
+    .select("trade_type")
+    .eq("created_by", agentUserId)
+    .gte("created_at", hourStart)
+    .lt("created_at", hourEnd);
+  if (generatedError) return { generated: 0, errors: [`Signal generation check: ${generatedError.message}`] };
+
+  const alreadyGenerated = new Set((generatedThisHour ?? []).map((row: { trade_type: string }) => row.trade_type));
+  const nowIso = now.toISOString();
+  const types: CopyTradeSignalType[] = ["daily", "locked7", "locked30"];
+  const errors: string[] = [];
+  let generated = 0;
+
+  for (const tradeType of types) {
+    if (alreadyGenerated.has(tradeType)) continue;
+    const { data: active, error: activeError } = await admin.from("copy_trade_signals")
+      .select("id")
+      .eq("trade_type", tradeType)
+      .eq("active", true)
+      .gt("expires_at", nowIso)
+      .limit(1)
+      .maybeSingle();
+    if (activeError) {
+      errors.push(`${tradeType} signal check: ${activeError.message}`);
+      continue;
+    }
+    if (active) continue;
+
+    const { error: insertError } = await admin.from("copy_trade_signals").insert({
+      code: generateSignalCode(tradeType),
+      trade_type: tradeType,
+      profit_rate: DEFAULT_COPY_TRADE_PROFIT_RATE,
+      min_copy_amount: 500,
+      valid_from: nowIso,
+      expires_at: new Date(now.getTime() + getSignalDurationMs(tradeType)).toISOString(),
+      created_by: agentUserId,
+    });
+    if (insertError) errors.push(`${tradeType} signal creation: ${insertError.message}`);
+    else {
+      generated += 1;
+      alreadyGenerated.add(tradeType);
+    }
+  }
+
+  return { generated, errors };
 }
 
 async function runAgentCron(request: Request) {
@@ -120,8 +171,12 @@ async function runAgentCron(request: Request) {
     }
   }
 
-  // Announce currently valid signal codes once in each group. Signal creation
-  // remains an explicit, verified operation; the assistant only distributes them.
+  // Mirror the Admin panel's code options: refresh daily codes hourly and
+  // renew each locked code only after its prior code expires.
+  const signalGeneration = await generateAssistantSignals(supabaseAdmin, agent.user_id, now, hourSlot);
+  errors.push(...signalGeneration.errors);
+
+  // Announce each currently valid code once in each group.
   const { data: signals, error: signalError } = await supabaseAdmin.from("copy_trade_signals")
     .select("id,code,trade_type,min_copy_amount,valid_from,expires_at")
     .eq("active", true).lte("valid_from", now.toISOString()).gt("expires_at", now.toISOString());
@@ -146,7 +201,7 @@ async function runAgentCron(request: Request) {
       signalsPosted += 1;
     }
   }
-  return Response.json({ ok: errors.length === 0, date: dateKey, localHour: hour, runSlot, posted, signalsPosted, errors });
+  return Response.json({ ok: errors.length === 0, date: dateKey, localHour: hour, runSlot, posted, signalsGenerated: signalGeneration.generated, signalsPosted, errors });
 }
 
 export const Route = createFileRoute("/api/public/cron/copichat-agent")({

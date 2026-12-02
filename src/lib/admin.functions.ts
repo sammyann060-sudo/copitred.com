@@ -7,6 +7,7 @@ import {
   settleCopyTrades,
 } from "@/lib/app.functions";
 import { markDepositSuccess, markWithdrawalSuccess } from "@/lib/payment-reconcile";
+import { DEFAULT_COPY_TRADE_PROFIT_RATE, generateSignalCode, getSignalDurationMs } from "@/lib/copy-trade-signal";
 
 type CopyTradeType = "daily" | "locked7" | "locked30";
 type AnalystInput = {
@@ -25,7 +26,7 @@ type AnalystInput = {
   sort_order: number;
 };
 
-const COPY_TRADE_PROFIT_RATE = 0.15;
+const COPY_TRADE_PROFIT_RATE = DEFAULT_COPY_TRADE_PROFIT_RATE;
 const ANALYST_AVATAR_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 async function ensureAnalystAvatarBucket(admin: any) {
@@ -56,23 +57,12 @@ function analystAvatarExt(fileName: string, mimeType: string) {
   return "jpg";
 }
 
-function generateSignalCode(type: CopyTradeType) {
-  const prefix = type === "daily" ? "DT" : type === "locked7" ? "L7" : "L30";
-  return `${prefix}${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
-}
-
 function normalizeRate(value: number) {
   return value > 1 ? value / 100 : value;
 }
 
 function money(amount: number) {
   return Math.round(Number(amount) * 100) / 100;
-}
-
-function getSignalDurationMs(type: CopyTradeType) {
-  if (type === "daily") return 30 * 60 * 1000;
-  if (type === "locked7") return 7 * 24 * 3600 * 1000;
-  return 30 * 24 * 3600 * 1000;
 }
 
 function getCopyTradeRemainingDays(trade: any, nowMs = Date.now()) {
