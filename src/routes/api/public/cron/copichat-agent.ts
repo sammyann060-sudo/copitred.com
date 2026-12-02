@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { COPICHAT_CONTENT_LIBRARY, formatCopiChatLibraryPost } from "@/lib/copichat-content";
 
 const timeZone = "Africa/Nairobi";
 
@@ -38,24 +39,6 @@ async function getMarketHeadlines() {
   return items;
 }
 
-const motivations = [
-  "Small, consistent steps build strong results. Keep learning and support one another today. 🌱",
-  "Progress comes from patience, good questions, and steady effort. Have a focused day. ☀️",
-  "Make today useful: share what you learn, listen well, and keep moving forward. 💪",
-  "Every skilled team member started as a learner. Encourage someone and keep growing. ✨",
-  "Stay curious, stay disciplined, and celebrate the progress you make together. 🤝",
-  "A thoughtful decision today can make tomorrow better. Wishing the group a productive day. 🌟",
-  "Keep your goals clear, your effort steady, and your teamwork strong. 🚀",
-];
-
-const tradingTips = [
-  "Trading reminder: decide your risk limit before entering a position, and stick to it. This is general education, not a trade signal.",
-  "Trading reminder: a setup you cannot explain clearly may be one to skip. Protecting capital is part of the process.",
-  "Trading reminder: keep a journal of your plan, entry, exit, and lesson. Review patterns over time instead of chasing one result.",
-  "Trading reminder: markets can move against any position. Size trades carefully and never risk money you cannot afford to lose.",
-  "Trading reminder: check the source and timestamp of market news before acting. Headlines alone are not a verified signal.",
-];
-
 async function runAgentCron(request: Request) {
   const secret = process.env.CRON_SECRET;
   const provided = request.headers.get("x-cron-secret") ?? request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? new URL(request.url).searchParams.get("secret");
@@ -70,34 +53,14 @@ async function runAgentCron(request: Request) {
 
   const now = new Date();
   const hour = localHour(now);
-  const interval = Math.max(1, Math.min(24, Number(agent.post_interval_hours) || 2));
+  const interval = Math.max(2, Math.min(24, Number(agent.post_interval_hours) || 2));
   const scheduledContentDue = hour % interval === 0;
-
-  const enabledTypes = [
-    ...(agent.news_enabled ? ["news"] : []),
-    ...(agent.trading_tips_enabled ? ["trading_tip"] : []),
-    ...(agent.motivation_enabled ? ["motivation"] : []),
-  ] as Array<"news" | "trading_tip" | "motivation">;
   const dateKey = localDateKey(now);
   const hourSlot = Math.floor(now.getTime() / 3_600_000);
   const runSlot = new Date(hourSlot * 3_600_000).toISOString();
-  let type: "news" | "trading_tip" | "motivation" | null = scheduledContentDue && enabledTypes.length
-    ? enabledTypes[hourSlot % enabledTypes.length]
-    : null;
-  let content = type === "motivation" ? motivations[Math.floor(hourSlot / 24) % motivations.length]
-    : type === "trading_tip" ? tradingTips[hourSlot % tradingTips.length] : "";
-  if (type === "news") {
-    const headlines = await getMarketHeadlines();
-    if (headlines.length) {
-      content = `📰 Market headlines for discussion:\n${headlines.map((item) => `• ${item.title} (${item.source})`).join("\n")}\n\nThese headlines are not verified trade signals. Check reliable sources and manage risk.`;
-    } else {
-      if (!agent.trading_tips_enabled && !agent.motivation_enabled) type = null;
-      else {
-        type = agent.trading_tips_enabled ? "trading_tip" : "motivation";
-        content = type === "trading_tip" ? tradingTips[hourSlot % tradingTips.length] : motivations[Math.floor(hourSlot / 24) % motivations.length];
-      }
-    }
-  }
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const localDayOrdinal = Math.floor(Date.UTC(year, month - 1, day) / 86_400_000);
+  const scheduledPostIndex = Math.floor((localDayOrdinal * 24 + hour) / interval);
 
   const { data: memberships, error: membershipError } = await supabaseAdmin.from("copichat_members").select("room_id").eq("user_id", agent.user_id);
   if (membershipError) throw membershipError;
@@ -109,6 +72,37 @@ async function runAgentCron(request: Request) {
   let posted = 0;
   let signalsPosted = 0;
   const errors: string[] = [];
+  let type: "news" | "trading_tip" | "motivation" | null = null;
+  let content = "";
+  const isNewsSlot = scheduledContentDue && agent.news_enabled && scheduledPostIndex % 4 === 3;
+  if (isNewsSlot) {
+    const headlines = await getMarketHeadlines();
+    if (headlines.length) {
+      type = "news";
+      content = `📰 Market headlines for discussion:\n${headlines.map((item) => `• ${item.title} (${item.source})`).join("\n")}\n\nThese headlines are not verified trade signals. Check reliable sources and manage risk.`;
+    }
+  }
+
+  if (scheduledContentDue && !content) {
+    const library = COPICHAT_CONTENT_LIBRARY.filter((item) =>
+      item.kind === "motivation" ? agent.motivation_enabled : agent.trading_tips_enabled,
+    );
+    if (library.length) {
+      const canonicalRoom = [...(rooms ?? [])].sort((a, b) => a.id.localeCompare(b.id))[0];
+      if (canonicalRoom) {
+        const { count: priorLibraryPosts, error: countError } = await supabaseAdmin.from("copichat_agent_runs")
+          .select("room_id", { count: "exact", head: true })
+          .eq("room_id", canonicalRoom.id)
+          .neq("run_type", "news");
+        if (countError) errors.push(`Content library: ${countError.message}`);
+        const libraryIndex = (priorLibraryPosts ?? 0) % library.length;
+        const item = library[libraryIndex];
+        type = item.kind === "motivation" ? "motivation" : "trading_tip";
+        content = formatCopiChatLibraryPost(item);
+      }
+    }
+  }
+
   if (type && content) {
     for (const room of rooms ?? []) {
       const { error: runError } = await supabaseAdmin.from("copichat_agent_runs").insert({ room_id: room.id, run_date: dateKey, run_slot: runSlot, run_type: type });
