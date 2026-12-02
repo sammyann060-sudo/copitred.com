@@ -26,7 +26,6 @@ import {
   getMyProfile,
   submitKycVerification,
   updateProfile,
-  uploadKycDocument,
   uploadProfileAvatar,
 } from "@/lib/app.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -67,7 +66,6 @@ function SettingsPage() {
   const updateFn = useServerFn(updateProfile);
   const submitKycFn = useServerFn(submitKycVerification);
   const uploadAvatarFn = useServerFn(uploadProfileAvatar);
-  const uploadKycFn = useServerFn(uploadKycDocument);
   const qc = useQueryClient();
   const { data } = useQuery({ queryKey: ["profile"], queryFn: () => profileFn() });
   const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null);
@@ -131,27 +129,38 @@ function SettingsPage() {
       }
       const user = (await supabase.auth.getUser()).data.user;
       if (!user) throw new Error("Session expired.");
+      const uploadedPaths: string[] = [];
       const uploadOne = async (
         file: File,
         documentType: "id-front" | "id-back" | "selfie-holding-id",
       ) => {
-        const content = await fileToBase64(file);
-        const result = await uploadKycFn({
-          data: {
-            file_name: file.name,
-            mime_type: getUploadMimeType(file, kycMimeTypes),
-            content_base64: content,
-            document_type: documentType,
-          },
+        const contentType = getUploadMimeType(file, kycMimeTypes);
+        if (file.size > 10 * 1024 * 1024) {
+          throw new Error(`${documentType} must be 10 MB or smaller.`);
+        }
+        const extension = contentType === "application/pdf" ? "pdf"
+          : contentType === "image/png" ? "png"
+            : contentType === "image/webp" ? "webp" : "jpg";
+        const path = `${user.id}/${documentType}-${Date.now()}.${extension}`;
+        const { error } = await supabase.storage.from("kyc-documents").upload(path, file, {
+          contentType,
+          upsert: false,
         });
-        return result.path;
+        if (error) throw error;
+        uploadedPaths.push(path);
+        return path;
       };
-      const [id_front_path, id_back_path, selfie_path] = await Promise.all([
-        uploadOne(frontFile, "id-front"),
-        uploadOne(backFile, "id-back"),
-        uploadOne(selfieFile, "selfie-holding-id"),
-      ]);
-      await submitKycFn({ data: { id_front_path, id_back_path, selfie_path } });
+      try {
+        const id_front_path = await uploadOne(frontFile, "id-front");
+        const id_back_path = await uploadOne(backFile, "id-back");
+        const selfie_path = await uploadOne(selfieFile, "selfie-holding-id");
+        await submitKycFn({ data: { id_front_path, id_back_path, selfie_path } });
+      } catch (error) {
+        if (uploadedPaths.length) {
+          await supabase.storage.from("kyc-documents").remove(uploadedPaths);
+        }
+        throw error;
+      }
     },
     onSuccess: () => {
       toast.success("KYC submitted for approval");
@@ -317,7 +326,7 @@ function SettingsPage() {
               <h2 className="text-sm font-semibold">KYC verification</h2>
               <p className="mt-1 text-xs text-muted-foreground">
                 Trading unlocks after admin approval. Submit clear photos of your ID front, ID back,
-                and a selfie holding the ID.
+                and a selfie holding the ID. Each file can be up to 10 MB.
               </p>
             </div>
           </div>

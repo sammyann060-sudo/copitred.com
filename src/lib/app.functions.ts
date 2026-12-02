@@ -1253,40 +1253,6 @@ export const uploadProfileAvatar = createServerFn({ method: "POST" })
     return { ok: true, avatar_url: publicUrl.publicUrl };
   });
 
-export const uploadKycDocument = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .inputValidator(
-    (d: {
-      file_name: string;
-      mime_type: string;
-      content_base64: string;
-      document_type: "id-front" | "id-back" | "selfie-holding-id";
-    }) =>
-      z
-        .object({
-          file_name: z.string().min(1).max(160),
-          mime_type: z.enum(KYC_MIME_TYPES),
-          content_base64: z.string().min(20),
-          document_type: z.enum(["id-front", "id-back", "selfie-holding-id"]),
-        })
-        .parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    const { userId } = context;
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    await ensureAppStorageBuckets(supabaseAdmin);
-    const ext = storageExt(data.file_name, data.mime_type);
-    const path = `${userId}/${data.document_type}-${Date.now()}.${ext}`;
-    await uploadStorageBase64({
-      supabaseAdmin,
-      bucket: "kyc-documents",
-      path,
-      contentBase64: data.content_base64,
-      contentType: data.mime_type,
-    });
-    return { path };
-  });
-
 export const getTransactions = getClientTransactions;
 
 export const submitKycVerification = createServerFn({ method: "POST" })
