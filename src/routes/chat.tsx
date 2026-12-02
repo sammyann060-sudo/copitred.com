@@ -40,7 +40,7 @@ export const Route = createFileRoute("/chat")({
 
 function VerifiedBadge({ verified, dark = false }: { verified?: boolean; dark?: boolean }) {
   if (!verified) return null;
-  return <BadgeCheck aria-label="KYC verified" title="KYC verified" className={`inline-block h-4 w-4 shrink-0 ${dark ? "text-sky-300" : "text-sky-600"}`} />;
+  return <BadgeCheck aria-label="KYC verified" title="KYC verified" className={`inline-block h-4 w-4 shrink-0 fill-sky-500 text-white ${dark ? "drop-shadow-sm" : ""}`} />;
 }
 
 function CopiChat() {
