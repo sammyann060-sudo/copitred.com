@@ -15,9 +15,17 @@ function TeamPage() {
   const fn = useServerFn(getMyTeam);
   const { data } = useQuery({ queryKey: ["team"], queryFn: () => fn() });
   const link = typeof window !== "undefined" && data?.referralCode
-    ? `${window.location.origin}/auth?mode=signup&ref=${data.referralCode}`
+    ? `${window.location.origin}/auth?mode=signup&ref=${encodeURIComponent(data.referralCode)}`
     : "";
-  const copy = () => { navigator.clipboard.writeText(link); toast.success("Referral link copied"); };
+  const copy = async () => {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      toast.success("Referral link copied");
+    } catch {
+      toast.error("Could not copy the referral link");
+    }
+  };
   const share = () => {
     if (navigator.share) navigator.share({ title: "Join copitred", text: `Use my code ${data?.referralCode}`, url: link });
     else copy();
@@ -28,6 +36,13 @@ function TeamPage() {
       <div className="glass-card rounded-2xl p-5 text-center">
         <div className="text-xs uppercase text-muted-foreground">Your referral code</div>
         <div className="mt-1 text-3xl font-bold tracking-widest text-primary">{data?.referralCode ?? "â€”"}</div>
+        {link && (
+          <div className="mt-3 rounded-lg bg-muted/50 p-3 text-left">
+            <div className="text-xs font-semibold text-muted-foreground">Your signup link</div>
+            <div className="mt-1 break-all text-xs text-foreground">{link}</div>
+            <p className="mt-2 text-[11px] text-muted-foreground">Opens signup with your referral code already filled in.</p>
+          </div>
+        )}
         {link && (
           <div className="mt-4 flex justify-center">
             <div className="rounded-xl bg-white p-3"><QRCodeSVG value={link} size={128} /></div>

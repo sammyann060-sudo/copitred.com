@@ -23,6 +23,9 @@ function MyPage() {
   const { data: team } = useQuery({ queryKey: ["team"], queryFn: () => teamFn() });
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
+  const referralLink = typeof window !== "undefined" && team?.referralCode
+    ? `${window.location.origin}/auth?mode=signup&ref=${encodeURIComponent(team.referralCode)}`
+    : "";
   useEffect(() => {
     if (data?.profile) {
       setName(data.profile.full_name ?? "");
@@ -68,6 +71,30 @@ function MyPage() {
             >
               {data?.profile?.referral_code} <Copy className="h-3 w-3" />
             </button>
+          </div>
+          <div className="mt-3 border-t border-border/60 pt-3">
+            <div className="mb-1.5 font-medium text-foreground">Referral link</div>
+            <div className="flex min-w-0 gap-2">
+              <Input value={referralLink || "Preparing your referral link..."} readOnly aria-label="Your referral link" className="min-w-0 text-xs" />
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={!referralLink}
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(referralLink);
+                    toast.success("Referral link copied");
+                  } catch {
+                    toast.error("Could not copy the referral link");
+                  }
+                }}
+                className="shrink-0"
+              >
+                <Copy className="mr-1.5 h-3.5 w-3.5" /> Copy link
+              </Button>
+            </div>
+            <p className="mt-1.5">Anyone who opens it goes straight to signup with your referral code filled in.</p>
           </div>
         </div>
       </div>
