@@ -220,10 +220,21 @@ function Landing() {
       </main>
 
       <footer className="mx-auto flex max-w-6xl items-center justify-between border-t border-border/40 px-4 py-6 text-xs text-muted-foreground sm:px-6">
-        <span>Copyright {new Date().getFullYear()} copitred.site</span>
-        <span className="inline-flex items-center gap-1">
-          <Zap className="h-3 w-3" /> Copy trading system
-        </span>
+        <div className="w-full">
+          <div className="grid gap-2 border-b border-border/40 pb-5 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              ["about-us", "About Us"], ["how-copy-trading-works", "How Copy Trading Works"],
+              ["performance-and-statistics", "Performance & Statistics"], ["fees-and-charges", "Fees & Charges"],
+              ["referral-programme", "Referral Programme"], ["risk-disclosure", "Risk Disclosure"],
+              ["terms-and-conditions", "Terms & Conditions"], ["privacy-and-security", "Privacy & Security"],
+              ["complaints-and-support", "Complaints & Support"],
+            ].map(([id, label]) => <a key={id} href={`/legal#${id}`} className="py-1 hover:text-foreground">{label}</a>)}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-5">
+            <span>Copyright {new Date().getFullYear()} copitred.site</span>
+            <span className="inline-flex items-center gap-1"><Zap className="h-3 w-3" /> Copy trading system</span>
+          </div>
+        </div>
       </footer>
     </div>
   );

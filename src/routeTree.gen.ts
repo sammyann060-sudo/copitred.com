@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as ChatRouteImport } from './routes/chat'
+import { Route as LegalRouteImport } from './routes/legal'
 import { Route as AuthenticatedHomeRouteImport } from './routes/_authenticated/home'
 import { Route as AuthenticatedMyRouteImport } from './routes/_authenticated/my'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
@@ -63,6 +64,11 @@ const AuthRoute = AuthRouteImport.update({
 const ChatRoute = ChatRouteImport.update({
   id: '/chat',
   path: '/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LegalRoute = LegalRouteImport.update({
+  id: '/legal',
+  path: '/legal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedHomeRoute = AuthenticatedHomeRouteImport.update({
@@ -244,6 +250,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/chat': typeof ChatRoute
+  '/legal': typeof LegalRoute
   '/home': typeof AuthenticatedHomeRoute
   '/my': typeof AuthenticatedMyRouteWithChildren
   '/settings': typeof AuthenticatedSettingsRoute
@@ -281,6 +288,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/chat': typeof ChatRoute
+  '/legal': typeof LegalRoute
   '/home': typeof AuthenticatedHomeRoute
   '/my': typeof AuthenticatedMyRouteWithChildren
   '/settings': typeof AuthenticatedSettingsRoute
@@ -319,6 +327,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/chat': typeof ChatRoute
+  '/legal': typeof LegalRoute
   '/_authenticated/home': typeof AuthenticatedHomeRoute
   '/_authenticated/my': typeof AuthenticatedMyRouteWithChildren
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
@@ -358,6 +367,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/chat'
+    | '/legal'
     | '/home'
     | '/my'
     | '/settings'
@@ -395,6 +405,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/chat'
+    | '/legal'
     | '/home'
     | '/my'
     | '/settings'
@@ -432,6 +443,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/chat'
+    | '/legal'
     | '/_authenticated/home'
     | '/_authenticated/my'
     | '/_authenticated/settings'
@@ -471,6 +483,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ChatRoute: typeof ChatRoute
+  LegalRoute: typeof LegalRoute
   ChatAdminRoute: typeof ChatAdminRoute
   ChatLoginRoute: typeof ChatLoginRoute
   ApiPublicCronCopichatAgentRoute: typeof ApiPublicCronCopichatAgentRoute
@@ -507,6 +520,13 @@ declare module '@tanstack/react-router' {
       path: '/chat'
       fullPath: '/chat'
       preLoaderRoute: typeof ChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/legal': {
+      id: '/legal'
+      path: '/legal'
+      fullPath: '/legal'
+      preLoaderRoute: typeof LegalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated/home': {
@@ -821,6 +841,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ChatRoute: ChatRoute,
+  LegalRoute: LegalRoute,
   ChatAdminRoute: ChatAdminRoute,
   ChatLoginRoute: ChatLoginRoute,
   ApiPublicCronCopichatAgentRoute: ApiPublicCronCopichatAgentRoute,

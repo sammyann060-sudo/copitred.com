@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { getCountryCallingCode, parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
+import { LEGAL_DOCUMENT_VERSION } from "@/lib/legal-versions";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -105,6 +106,9 @@ type SignupInput = {
   phone: string;
   country: CountryCode;
   refCode?: string;
+  acceptedTerms: true;
+  acknowledgedRiskDisclosure: true;
+  acknowledgedPrivacyNotice: true;
 };
 
 function parseSignupInput(data: unknown): SignupInput {
@@ -116,6 +120,9 @@ function parseSignupInput(data: unknown): SignupInput {
       phone: z.string().trim().min(1).max(25),
       country: z.string().length(2).transform((value) => value.toUpperCase() as CountryCode),
       refCode: z.string().trim().max(20).optional(),
+      acceptedTerms: z.literal(true),
+      acknowledgedRiskDisclosure: z.literal(true),
+      acknowledgedPrivacyNotice: z.literal(true),
     })
     .safeParse(data);
 
@@ -251,6 +258,18 @@ export const createAccountWithoutConfirmation = createServerFn({ method: "POST" 
 
       if (!created.user) {
         throw new Error("Account creation failed.");
+      }
+
+      const acceptance = await (supabaseAdmin as any).from("legal_acceptances").insert({
+        user_id: created.user.id,
+        terms_version: LEGAL_DOCUMENT_VERSION,
+        risk_disclosure_version: LEGAL_DOCUMENT_VERSION,
+        privacy_notice_version: LEGAL_DOCUMENT_VERSION,
+        accepted_at: new Date().toISOString(),
+      });
+      if (acceptance.error) {
+        await supabaseAdmin.auth.admin.deleteUser(created.user.id);
+        throw new Error(`Could not record required policy acceptance: ${getDetailedAuthErrorMessage(acceptance.error)}`);
       }
 
       await createInitialUserRecords(

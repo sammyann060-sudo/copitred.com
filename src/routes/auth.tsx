@@ -47,6 +47,9 @@ function AuthPage() {
   const [phone, setPhone] = useState("");
   const [country, setCountry] = useState<CountryCode>("KE");
   const [refCode, setRefCode] = useState(ref ?? "");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [acknowledgedRiskDisclosure, setAcknowledgedRiskDisclosure] = useState(false);
+  const [acknowledgedPrivacyNotice, setAcknowledgedPrivacyNotice] = useState(false);
   const [loading, setLoading] = useState(false);
   const [refRequired, setRefRequired] = useState(false);
   const createAccountFn = useServerFn(createAccountWithoutConfirmation);
@@ -102,6 +105,9 @@ function AuthPage() {
             phone,
             country,
             refCode: refCode.trim(),
+            acceptedTerms,
+            acknowledgedRiskDisclosure,
+            acknowledgedPrivacyNotice,
           },
         });
 
@@ -280,6 +286,22 @@ function AuthPage() {
                     required={refRequired}
                   />
                 </div>
+                <fieldset className="space-y-3 rounded-xl border border-border bg-background/70 p-3 text-sm">
+                  <legend className="px-1 text-sm font-semibold">Required acknowledgements</legend>
+                  <label className="flex items-start gap-2.5 leading-5">
+                    <input type="checkbox" required checked={acceptedTerms} onChange={(e) => setAcceptedTerms(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-primary" />
+                    <span>I have read and agree to the <a href="/legal#terms-and-conditions" target="_blank" rel="noreferrer" className="font-semibold text-primary underline">Terms and Conditions</a>.</span>
+                  </label>
+                  <label className="flex items-start gap-2.5 leading-5">
+                    <input type="checkbox" required checked={acknowledgedRiskDisclosure} onChange={(e) => setAcknowledgedRiskDisclosure(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-primary" />
+                    <span>I have read the <a href="/legal#risk-disclosure" target="_blank" rel="noreferrer" className="font-semibold text-primary underline">Risk Disclosure</a> and understand that I may lose money.</span>
+                  </label>
+                  <label className="flex items-start gap-2.5 leading-5">
+                    <input type="checkbox" required checked={acknowledgedPrivacyNotice} onChange={(e) => setAcknowledgedPrivacyNotice(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-primary" />
+                    <span>I have read the <a href="/legal#privacy-and-security" target="_blank" rel="noreferrer" className="font-semibold text-primary underline">Privacy Notice</a>.</span>
+                  </label>
+                  <p className="text-xs text-muted-foreground">Required acknowledgements are recorded with the document versions and date accepted.</p>
+                </fieldset>
               </>
             )}
             <Button
