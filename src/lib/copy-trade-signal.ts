@@ -1,5 +1,5 @@
 export type CopyTradeSignalType = "daily" | "locked7" | "locked30";
-export const DEFAULT_COPY_TRADE_PROFIT_RATE = 0.15;
+export const DEFAULT_COPY_TRADE_PROFIT_RATE = 0.024;
 
 export function generateSignalCode(type: CopyTradeSignalType) {
   const prefix = type === "daily" ? "DT" : type === "locked7" ? "L7" : "L30";

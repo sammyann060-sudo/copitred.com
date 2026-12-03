@@ -1350,7 +1350,7 @@ export const adminGetSystemSettings = createServerFn({ method: "GET" })
       deposit_fee_rate: 0,
       withdrawal_fee_rate: 0.02,
       crypto_deposits_enabled: true,
-      trade_profit_rate: 0.15,
+      trade_profit_rate: 0.024,
       kyc_enabled: true,
       maintenance_mode: false,
       withdrawals_frozen: false,

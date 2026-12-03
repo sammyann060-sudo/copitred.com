@@ -21,7 +21,7 @@ const defaults = {
   min_withdrawal: 1,
   deposit_fee_rate: 0,
   withdrawal_fee_rate: 0.02,
-  trade_profit_rate: 15,
+  trade_profit_rate: 2.4,
   kyc_enabled: true,
   crypto_deposits_enabled: true,
   maintenance_mode: false,
@@ -35,7 +35,7 @@ function SystemSettingsPage() {
   const [form, setForm] = useState<any>(defaults);
 
   useEffect(() => {
-    if (data) setForm({ ...defaults, ...data, trade_profit_rate: Number(data.trade_profit_rate ?? 0.15) * 100 });
+    if (data) setForm({ ...defaults, ...data, trade_profit_rate: Number(data.trade_profit_rate ?? 0.024) * 100 });
   }, [data]);
 
   const save = useMutation({

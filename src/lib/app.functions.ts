@@ -21,7 +21,7 @@ function money(amount: number) {
   return Math.round(Number(amount) * 100) / 100;
 }
 
-const COPY_TRADE_PROFIT_RATE = 0.15;
+const COPY_TRADE_PROFIT_RATE = 0.024;
 const DAILY_COPY_TRADE_MINUTES = 30;
 const IMAGE_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 const KYC_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"] as const;

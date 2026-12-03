@@ -86,8 +86,8 @@ function CopyTradingPage() {
   const manualSignal = {
     name: "Signal Trading",
     role: "Manual Code",
-    oneDay: "+15%",
-    sevenDay: "+105%",
+    oneDay: "+2.4%",
+    sevenDay: "+16.8%",
     color: "bg-foreground",
     avatar_url: "",
     bio: "Enter a signal code from the admin signal desk and choose your copy trading cycle.",
@@ -107,7 +107,7 @@ function CopyTradingPage() {
   const isSignalTrade = selectedAnalyst?.source === "signal";
   const selectedMinAmount = Number(selectedAnalyst?.min_copy_amount ?? 1);
   const selectedMaxAmount = Number(selectedAnalyst?.max_copy_amount ?? 0);
-  const expectedProfit = Number(amount || 0) * Number(data?.profitRate ?? 0.15);
+  const expectedProfit = Number(amount || 0) * Number(data?.profitRate ?? 0.024);
   const kycRequired = data?.kycRequired !== false;
   const kycApproved = !!data?.kycApproved;
   const amountBelowMinimum = Number(amount || 0) > 0 && Number(amount) < selectedMinAmount;
