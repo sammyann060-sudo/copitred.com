@@ -128,7 +128,7 @@ BEGIN
   INSERT INTO public.transactions (user_id, kind, amount, description, ref_id)
   VALUES (
     _user_id,
-    CASE WHEN _signal_id IS NULL THEN 'copy_trade_loss' ELSE 'copy_trade_open' END,
+    (CASE WHEN _signal_id IS NULL THEN 'copy_trade_loss' ELSE 'copy_trade_open' END)::public.txn_kind,
     -round(_amount, 2),
     _description,
     v_trade.id
