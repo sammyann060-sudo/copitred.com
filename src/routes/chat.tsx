@@ -38,9 +38,9 @@ export const Route = createFileRoute("/chat")({
   component: CopiChat,
 });
 
-function VerifiedBadge({ verified, dark = false }: { verified?: boolean; dark?: boolean }) {
+function VerifiedBadge({ verified }: { verified?: boolean }) {
   if (!verified) return null;
-  return <BadgeCheck aria-label="KYC verified" title="KYC verified" className={`inline-block h-4 w-4 shrink-0 fill-sky-500 text-white ${dark ? "drop-shadow-sm" : ""}`} />;
+  return <BadgeCheck aria-label="Verified on Copitred" title="Verified on Copitred" strokeWidth={2.5} className="inline-block h-[18px] w-[18px] shrink-0 fill-[#1877F2] text-white" />;
 }
 
 function CopiChat() {
@@ -665,7 +665,7 @@ function CopiChat() {
         </button>
         <button onClick={() => setSidebarOpen(false)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-800 md:hidden" aria-label="Close navigation"><X className="h-5 w-5" /></button>
       </div>
-      <button onClick={() => { setNicknameDraft(profile?.nickname ?? displayName); setProfileOpen(true); setSidebarOpen(false); }} className="mx-4 mb-4 flex items-center gap-3 rounded-xl bg-slate-900 px-3 py-3 text-left hover:bg-slate-800"><span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-sky-100 text-sm font-bold text-sky-700">{avatarUrl(profile?.avatar_path) ? <img src={avatarUrl(profile?.avatar_path)!} alt="" className="h-full w-full object-cover" /> : displayName.slice(0, 2).toUpperCase()}</span><span className="min-w-0"><span className="flex items-center gap-1.5 truncate text-sm font-medium text-white">{displayName}<VerifiedBadge verified={profile?.is_verified} dark /></span><span className="block text-[11px] text-sky-300">{profile?.chat_number ?? "CopiChat profile"}</span></span></button>
+      <button onClick={() => { setNicknameDraft(profile?.nickname ?? displayName); setProfileOpen(true); setSidebarOpen(false); }} className="mx-4 mb-4 flex items-center gap-3 rounded-xl bg-slate-900 px-3 py-3 text-left hover:bg-slate-800"><span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-sky-100 text-sm font-bold text-sky-700">{avatarUrl(profile?.avatar_path) ? <img src={avatarUrl(profile?.avatar_path)!} alt="" className="h-full w-full object-cover" /> : displayName.slice(0, 2).toUpperCase()}</span><span className="min-w-0"><span className="flex items-center gap-1.5 truncate text-sm font-medium text-white">{displayName}<VerifiedBadge verified={profile?.is_verified} /></span><span className="block text-[11px] text-sky-300">{profile?.chat_number ?? "CopiChat profile"}</span></span></button>
       <div className="px-4"><label className="flex h-10 items-center gap-2 rounded-lg bg-slate-900 px-3 text-slate-400"><Search className="h-4 w-4" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Find a chat" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-slate-500" /></label></div>
       <div className="mt-6 flex items-center justify-between px-6 text-[11px] font-semibold uppercase tracking-widest text-slate-500"><span>Groups</span>{isAdmin && <button onClick={() => { setChooser("group"); setSidebarOpen(false); }} aria-label="Create group" className="rounded p-1 hover:bg-slate-800 hover:text-white"><Plus className="h-4 w-4" /></button>}</div>
       <div className="mt-2 space-y-1 px-3">

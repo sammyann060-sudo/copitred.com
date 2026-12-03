@@ -51,7 +51,7 @@ function LegalInformation() {
           <div className="space-y-5">
             <section id="about-us" className="scroll-mt-6 rounded-2xl border border-border bg-card p-5 sm:p-7">
               <SectionHeading icon={BookOpen} title="01 · About Us" />
-              <p>Copitred is a web platform with an account dashboard, wallet and transaction history, copy-trade signal and analyst options, KYC review, referrals, and CopiChat messaging.</p>
+              <p>Copitred is a web platform with an account dashboard, wallet and transaction history, copy-trade signal and analyst options, KYC review, referrals, and CopiChat messaging. CopiChat verification comes from the linked Copitred Trade account: after KYC is approved in Copitred, the blue verified badge appears beside the user’s name in CopiChat. CopiChat does not run a separate KYC process or ask for documents again.</p>
             </section>
 
             <section id="how-copy-trading-works" className="scroll-mt-6 rounded-2xl border border-border bg-card p-5 sm:p-7">
