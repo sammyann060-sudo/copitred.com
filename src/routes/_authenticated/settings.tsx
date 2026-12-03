@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import {
-  CheckCircle2,
+  BadgeCheck,
   Download,
   Eye,
   EyeOff,
@@ -241,8 +241,16 @@ function SettingsPage() {
               )}
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate font-semibold">
-                {data?.profile?.full_name || "Your profile"}
+              <div className="flex min-w-0 items-center gap-1.5 font-semibold">
+                <span className="truncate">{data?.profile?.full_name || "Your profile"}</span>
+                {kycStatus === "approved" && (
+                  <BadgeCheck
+                    aria-label="Verified on Copitred"
+                    title="Verified on Copitred"
+                    strokeWidth={2.5}
+                    className="h-[18px] w-[18px] shrink-0 fill-[#1877F2] text-white"
+                  />
+                )}
               </div>
               <div className="truncate text-xs text-muted-foreground">{data?.profile?.email}</div>
               <KycBadge status={kycStatus} />
@@ -336,8 +344,9 @@ function SettingsPage() {
             </div>
           )}
           {kyc?.status === "approved" ? (
-            <div className="mt-4 flex items-center gap-2 rounded-xl bg-success/15 p-3 text-sm font-semibold text-success">
-              <CheckCircle2 className="h-4 w-4" /> Approved. Trading is enabled.
+            <div className="mt-4 flex items-center gap-2 rounded-xl border border-[#1877F2]/20 bg-[#1877F2]/10 p-3 text-sm font-semibold text-[#1877F2]">
+              <BadgeCheck className="h-5 w-5 shrink-0 fill-[#1877F2] text-white" />
+              Approved. Trading is enabled.
             </div>
           ) : (
             <div className="mt-4 space-y-3">
@@ -505,7 +514,7 @@ function KycBadge({ status }: { status: string }) {
     <span
       className={`mt-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold capitalize ${
         approved
-          ? "bg-success/15 text-success"
+          ? "bg-[#1877F2]/10 text-[#1877F2]"
           : rejected
             ? "bg-destructive/15 text-destructive"
             : pending
@@ -514,7 +523,7 @@ function KycBadge({ status }: { status: string }) {
       }`}
     >
       {approved ? (
-        <CheckCircle2 className="h-3 w-3" />
+        <BadgeCheck className="h-3.5 w-3.5 fill-[#1877F2] text-white" />
       ) : rejected ? (
         <ShieldAlert className="h-3 w-3" />
       ) : (
