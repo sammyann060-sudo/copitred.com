@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, BookOpen, CircleHelp, FileCheck2, LockKeyhole, ReceiptText, ShieldAlert, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, BookOpen, CircleHelp, Cookie, FileCheck2, LockKeyhole, ReceiptText, ShieldAlert, Users, type LucideIcon } from "lucide-react";
 import { LEGAL_DOCUMENT_VERSION } from "@/lib/legal-versions";
 
 export const Route = createFileRoute("/legal")({
@@ -21,7 +21,8 @@ const contents = [
   ["risk-disclosure", "06", "Risk Disclosure"],
   ["terms-and-conditions", "07", "Terms & Conditions"],
   ["privacy-and-security", "08", "Privacy & Security"],
-  ["complaints-and-support", "09", "Complaints & Support"],
+  ["cookies", "09", "Cookies & Choices"],
+  ["complaints-and-support", "10", "Complaints & Support"],
 ] as const;
 
 function LegalInformation() {
@@ -122,8 +123,15 @@ function LegalInformation() {
               <p className="mt-4 text-xs text-muted-foreground">Privacy Notice version {LEGAL_DOCUMENT_VERSION} · Effective 3 December 2026</p>
             </section>
 
+            <section id="cookies" className="scroll-mt-6 rounded-2xl border border-border bg-card p-5 sm:p-7">
+              <SectionHeading icon={Cookie} title="09 · Cookies & Choices" />
+              <p>Copitred uses essential browser storage and cookies to keep sign-in sessions working, protect account access, and remember interface preferences. These are needed for the service to function.</p>
+              <p className="mt-3">No analytics or advertising cookies are currently active. The cookie notice lets you save your preference for essential cookies or accept all cookies. Your choice is stored in this browser and can be changed by clearing its site data.</p>
+              <p className="mt-3 text-xs text-muted-foreground">Cookie preference is saved on this device and does not change your account or its required policy acknowledgements.</p>
+            </section>
+
             <section id="complaints-and-support" className="scroll-mt-6 rounded-2xl border border-border bg-card p-5 sm:p-7">
-              <SectionHeading icon={CircleHelp} title="09 · Complaints & Support" />
+              <SectionHeading icon={CircleHelp} title="10 · Complaints & Support" />
               <p>Signed-in users can open <b>My Account → Support</b> to send a private support message. Include the account email, a clear description, relevant transaction or ticket references, and what outcome you are requesting. Never include passwords, full card details, seed phrases, or one-time codes.</p>
               <p className="mt-3">Include the account email, a clear description, relevant transaction or ticket references, and the outcome you are requesting. Do not include passwords, full payment details, seed phrases, or one-time codes. In-app support is not a substitute for urgent fraud reporting to your payment provider or relevant authorities.</p>
               <Link to="/auth" className="mt-4 inline-flex items-center gap-2 rounded-xl gradient-gold px-4 py-2.5 text-sm font-semibold">Sign in to contact support <ArrowUpRight className="h-4 w-4" /></Link>

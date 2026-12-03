@@ -7,7 +7,8 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Cookie } from "lucide-react";
 import "@fontsource/sora/400.css";
 import "@fontsource/sora/600.css";
 import "@fontsource/sora/700.css";
@@ -113,6 +114,7 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const [cookieChoice, setCookieChoice] = useState<"all" | "essential" | null>(null);
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -133,11 +135,46 @@ function RootComponent() {
     }
   }, [router, queryClient]);
 
+  useEffect(() => {
+    const saved = window.localStorage.getItem("copitred-cookie-choice");
+    if (saved === "all" || saved === "essential") setCookieChoice(saved);
+  }, []);
+
+  const saveCookieChoice = (choice: "all" | "essential") => {
+    window.localStorage.setItem("copitred-cookie-choice", choice);
+    setCookieChoice(choice);
+  };
+
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <Outlet />
         <Toaster position="top-center" richColors />
+        {cookieChoice === null && (
+          <aside
+            aria-label="Cookie preferences"
+            className="fixed inset-x-3 bottom-3 z-[100] mx-auto max-w-3xl rounded-2xl border border-border bg-card p-4 text-card-foreground shadow-2xl sm:inset-x-6 sm:bottom-6 sm:p-5"
+          >
+            <div className="flex items-start gap-3">
+              <Cookie className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+              <div className="min-w-0 flex-1">
+                <h2 className="font-semibold">Your cookie choices</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Copitred uses essential cookies and browser storage for sign-in, security, and preferences. No analytics or advertising cookies are active currently. Read our{" "}
+                  <Link to="/legal" hash="cookies" className="font-medium text-primary underline underline-offset-2">Cookie Policy</Link>.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => saveCookieChoice("essential")} className="rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-muted">
+                    Essential only
+                  </button>
+                  <button type="button" onClick={() => saveCookieChoice("all")} className="rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
+                    Accept cookies
+                  </button>
+                </div>
+              </div>
+            </div>
+          </aside>
+        )}
       </ThemeProvider>
     </QueryClientProvider>
   );
