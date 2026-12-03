@@ -97,7 +97,7 @@ function CopiChatAdmin() {
     event.preventDefault();
     setSavingSettings(true);
     const { error } = await copichatSupabase.rpc("copichat_update_agent_settings", {
-      _post_interval_hours: agentSettings.post_interval_hours,
+      _post_interval_hours: 2,
       _news_enabled: agentSettings.news_enabled,
       _trading_tips_enabled: agentSettings.trading_tips_enabled,
       _motivation_enabled: agentSettings.motivation_enabled,
@@ -147,21 +147,17 @@ function CopiChatAdmin() {
       </section>
 
       <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-        <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-100 text-sky-700"><Bot className="h-5 w-5" /></span><div><h2 className="font-semibold">CopiChat Assistant settings</h2><p className="mt-1 text-sm text-slate-500">Choose what the assistant shares and how often. Scheduled posts run in Kenya time and only appear in groups where the assistant is a member.</p></div></div>
+        <div className="flex items-start gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-100 text-sky-700"><Bot className="h-5 w-5" /></span><div><h2 className="font-semibold">CopiChat Assistant settings</h2><p className="mt-1 text-sm text-slate-500">Articles and market updates post every 2 hours. Fresh 30-minute signal codes are generated at 10:00 AM and 9:00 PM Kenya time. Posts appear only in groups where the assistant is a member.</p></div></div>
         <form onSubmit={(event) => void saveAgentSettings(event)} className="mt-5">
           <div className="grid gap-5 md:grid-cols-2">
-            <label className="text-sm font-medium">Post interval
-              <select value={agentSettings.post_interval_hours} onChange={(event) => setAgentSettings((current) => ({ ...current, post_interval_hours: Number(event.target.value) }))} className="mt-1.5 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 outline-none focus:border-sky-500">
-                {[2, 3, 4, 6, 8, 12, 24].map((hours) => <option key={hours} value={hours}>Every {hours} hours</option>)}
-              </select>
-            </label>
+            <div className="text-sm font-medium">Post interval<div className="mt-1.5 flex h-11 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 font-normal">Every 2 hours</div></div>
             <fieldset className="space-y-2"><legend className="mb-2 text-sm font-medium">Post content</legend>
               {([["news_enabled", "Market news headlines"], ["trading_tips_enabled", "Articles, copy-trading research and trading education"], ["motivation_enabled", "Welcome and motivational posts"]] as const).map(([key, label]) => <label key={key} className="flex items-center gap-2.5 text-sm text-slate-700"><input type="checkbox" checked={agentSettings[key]} onChange={(event) => setAgentSettings((current) => ({ ...current, [key]: event.target.checked }))} className="h-4 w-4 accent-sky-600" />{label}</label>)}
             </fieldset>
           </div>
           <p className="mt-3 text-xs text-slate-500">The library contains 84 unique articles, research notes, and learning posts, plus 12 optional motivational posts. Market headlines are attempted every fourth scheduled post. With education enabled, the library lasts at least one week at the fastest supported interval, even if headlines are unavailable.</p>
           <label className="mt-5 flex items-start gap-2.5 rounded-xl border border-slate-200 p-3 text-sm"><input type="checkbox" checked={agentSettings.auto_accept_join_requests} onChange={(event) => setAgentSettings((current) => ({ ...current, auto_accept_join_requests: event.target.checked }))} className="mt-0.5 h-4 w-4 accent-sky-600" /><span><span className="font-medium">Automatically accept group join requests</span><span className="mt-0.5 block text-xs text-slate-500">Applies only to groups that include CopiChat Assistant. The group will still show the join event and welcome message.</span></span></label>
-          <div className="mt-4 flex flex-wrap items-center gap-3"><button disabled={!settingsLoaded || savingSettings} className="h-10 rounded-xl bg-sky-600 px-4 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50">{savingSettings ? "Saving…" : "Save assistant settings"}</button><span className="text-xs text-slate-500">The assistant creates the same internal signal-code types as this app's admin tools. Codes use the app's configured settlement rules; they are not verified against an external broker feed.</span></div>
+          <div className="mt-4 flex flex-wrap items-center gap-3"><button disabled={!settingsLoaded || savingSettings} className="h-10 rounded-xl bg-sky-600 px-4 text-sm font-semibold text-white hover:bg-sky-700 disabled:opacity-50">{savingSettings ? "Saving…" : "Save assistant settings"}</button><span className="text-xs text-slate-500">30-minute codes use Copitred's configured signal rules; they are not verified against an external broker feed.</span></div>
         </form>
       </section>
 

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { COPICHAT_CONTENT_LIBRARY, formatCopiChatLibraryPost } from "@/lib/copichat-content";
+import { COPICHAT_CONTENT_LIBRARY, formatCopiChatLibraryPost, formatCopitredClosing } from "@/lib/copichat-content";
 import { DEFAULT_COPY_TRADE_PROFIT_RATE, generateSignalCode, getSignalDurationMs, type CopyTradeSignalType } from "@/lib/copy-trade-signal";
 
 const timeZone = "Africa/Nairobi";
@@ -24,7 +24,7 @@ async function getMarketHeadlines() {
     "https://feeds.content.dowjones.io/public/rss/mw_marketpulse",
     "https://www.investing.com/rss/news_25.rss",
   ];
-  const items: Array<{ title: string; source: string }> = [];
+  const items: Array<{ title: string; source: string; url: string }> = [];
   for (const feed of feeds) {
     try {
       const response = await fetch(feed, { signal: AbortSignal.timeout(5000) });
@@ -32,7 +32,9 @@ async function getMarketHeadlines() {
       const xml = await response.text();
       for (const item of xml.match(/<item\b[\s\S]*?<\/item>/gi) ?? []) {
         const title = decodeXml(item.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? "");
-        if (title) items.push({ title: title.slice(0, 240), source: new URL(feed).hostname.replace(/^www\./, "") });
+        const articleUrl = decodeXml(item.match(/<link[^>]*>([\s\S]*?)<\/link>/i)?.[1] ?? "");
+        const url = /^https?:\/\//i.test(articleUrl) ? articleUrl : "";
+        if (title) items.push({ title: title.slice(0, 240), source: new URL(feed).hostname.replace(/^www\./, ""), url });
         if (items.length >= 4) return items;
       }
     } catch { /* Other feeds may still be available. */ }
@@ -52,25 +54,12 @@ async function generateAssistantSignals(admin: any, agentUserId: string, now: Da
 
   const alreadyGenerated = new Set((generatedThisHour ?? []).map((row: { trade_type: string }) => row.trade_type));
   const nowIso = now.toISOString();
-  const types: CopyTradeSignalType[] = ["daily", "locked7", "locked30"];
+  const types: CopyTradeSignalType[] = ["daily"];
   const errors: string[] = [];
   let generated = 0;
 
   for (const tradeType of types) {
     if (alreadyGenerated.has(tradeType)) continue;
-    const { data: active, error: activeError } = await admin.from("copy_trade_signals")
-      .select("id")
-      .eq("trade_type", tradeType)
-      .eq("active", true)
-      .gt("expires_at", nowIso)
-      .limit(1)
-      .maybeSingle();
-    if (activeError) {
-      errors.push(`${tradeType} signal check: ${activeError.message}`);
-      continue;
-    }
-    if (active) continue;
-
     const { error: insertError } = await admin.from("copy_trade_signals").insert({
       code: generateSignalCode(tradeType),
       trade_type: tradeType,
@@ -97,14 +86,14 @@ async function runAgentCron(request: Request) {
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: agent, error: agentError } = await supabaseAdmin.from("copichat_bots")
-    .select("user_id,post_interval_hours,news_enabled,trading_tips_enabled,motivation_enabled")
+    .select("user_id,news_enabled,trading_tips_enabled,motivation_enabled")
     .eq("agent_key", "primary").eq("enabled", true).maybeSingle();
   if (agentError) throw agentError;
   if (!agent) return Response.json({ ok: true, skipped: "agent not provisioned" });
 
   const now = new Date();
   const hour = localHour(now);
-  const interval = Math.max(2, Math.min(24, Number(agent.post_interval_hours) || 2));
+  const interval = 2;
   const scheduledContentDue = hour % interval === 0;
   const dateKey = localDateKey(now);
   const hourSlot = Math.floor(now.getTime() / 3_600_000);
@@ -130,7 +119,7 @@ async function runAgentCron(request: Request) {
     const headlines = await getMarketHeadlines();
     if (headlines.length) {
       type = "news";
-      content = `📰 Market headlines for discussion:\n${headlines.map((item) => `• ${item.title} (${item.source})`).join("\n")}\n\nThese headlines are not verified trade signals. Check reliable sources and manage risk.`;
+      content = `MARKET PULSE | The stories shaping the conversation\n\nMarkets move on expectations, new information, and the questions people ask next. Here are today's headlines to explore:\n\n${headlines.map((item) => `• ${item.title} (${item.source})${item.url ? `\n  Read: ${item.url}` : ""}`).join("\n")}\n\nA headline is a starting point for research, not a prediction or a verified trade signal. Open the source, check when it was published, and look for the full context before making any decision. Trading involves risk, and losses are possible.\n\n${formatCopitredClosing(dateKey)}`;
     }
   }
 
@@ -171,9 +160,10 @@ async function runAgentCron(request: Request) {
     }
   }
 
-  // Mirror the Admin panel's code options: refresh daily codes hourly and
-  // renew each locked code only after its prior code expires.
-  const signalGeneration = await generateAssistantSignals(supabaseAdmin, agent.user_id, now, hourSlot);
+  // Generate the 30-minute daily code at 10:00 and 21:00 Nairobi time only.
+  const signalGeneration = hour === 10 || hour === 21
+    ? await generateAssistantSignals(supabaseAdmin, agent.user_id, now, hourSlot)
+    : { generated: 0, errors: [] as string[] };
   errors.push(...signalGeneration.errors);
 
   // Announce each currently valid code once in each group.

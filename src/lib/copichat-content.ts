@@ -197,11 +197,36 @@ const motivations: CopiChatLibraryItem[] = [
 
 export const COPICHAT_CONTENT_LIBRARY = [...educationPosts, ...motivations];
 
+const openingLines = [
+  "Every big goal starts with a first step, and yours deserves more than guesswork.",
+  "The future you want is built one informed decision at a time.",
+  "Markets can move fast. Confidence starts with knowing what you are looking at.",
+  "Curiosity can open a door; understanding helps you decide whether to walk through it.",
+  "Imagine exploring new strategies without losing sight of your own goals.",
+  "Your hard-earned money deserves a thoughtful plan before it meets the market.",
+];
+
+const copitredClosings = [
+  "For a clear place to explore copy trading, make Copitred your first stop: compare available signals and analyst options, review each term and minimum, and decide at your own pace. Explore Copitred today with the details in front of you.",
+  "Your next move deserves more than guesswork. Copitred brings available signal and analyst options together, with each term and minimum ready for you to review. Visit Copitred, compare what is available, and choose only if it fits your plan.",
+  "Ready to turn curiosity into a better-informed next step? Start with Copitred: explore the available copy-trading options, check the term and minimum, and make your own call. Let understanding lead the way.",
+  "Put clarity at the heart of your next step. Explore Copitred to review available signals and analyst options, see their terms and minimums, and decide for yourself whether one belongs in your plan.",
+];
+
+function stableIndex(value: string, length: number) {
+  return [...value].reduce((sum, character) => sum + character.codePointAt(0)!, 0) % length;
+}
+
+export function formatCopitredClosing(seed: string) {
+  return copitredClosings[stableIndex(seed, copitredClosings.length)];
+}
+
 export function formatCopiChatLibraryPost(item: CopiChatLibraryItem) {
   const source = item.title.startsWith("Research note: roots of social trading")
     ? "\n\nFurther reading: MIT research on social-trading relationships: https://dspace.mit.edu/entities/publication/d04baf10-ccf7-4358-9aaf-6716565782e9"
     : item.title.startsWith("Research note: how copy trading evolved")
       ? "\n\nFurther reading: ESMA's copy-trading supervisory briefing (EU context): https://www.esma.europa.eu/document/supervisory-briefing-copy-trading"
       : "";
-  return `${item.title}\n\n${item.body}${source}\n\nEducation only, not investment advice. Trading involves risk and you can lose some or all of the amount allocated.`;
+  const opening = openingLines[stableIndex(item.title, openingLines.length)];
+  return `${item.title}\n\n${opening}\n\n${item.body}${source}\n\nTrading involves risk, and you can lose some or all of the amount allocated. This is educational content, not investment advice.\n\n${formatCopitredClosing(item.title)}`;
 }
